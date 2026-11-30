@@ -210,6 +210,7 @@ const navGroups = [
     icon: <ShieldCheck />,
     items: [
       { name: "Admin Logs", link: "/security/adminlogs", icon: <ScrollText /> },
+      { name: "Monitoring", link: "/monitoring", icon: <Activity />, requiresPermission: "view_monitoring" },
       { name: "Roles and Permissions", link: "/security/roles", icon: <ShieldCheck /> },
     ]
   }

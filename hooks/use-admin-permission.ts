@@ -129,6 +129,7 @@ export const ADMIN_PERMISSIONS = [
   'manage_requests',
 
   'view_reports',
+  'view_monitoring',
   'generate_reports',
   'view_audit_logs',
 
