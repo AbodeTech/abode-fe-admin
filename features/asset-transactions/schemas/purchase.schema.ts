@@ -195,10 +195,10 @@ function refId(ref: BuyerRef | AssetRef | null | undefined): string | null {
 export const buyerId = refId;
 export const assetId = refId;
 
-/** Names render **lastName firstName**, the platform convention. */
+/** Names render in the familiar **firstName lastName** order. */
 export function buyerName(ref: BuyerRef | null | undefined): string | null {
   if (!ref || typeof ref === 'string') return null;
-  const full = [ref.lastName, ref.firstName].filter(Boolean).join(' ').trim();
+  const full = [ref.firstName, ref.lastName].filter(Boolean).join(' ').trim();
   return full || ref.email || null;
 }
 
@@ -219,7 +219,7 @@ export function referrerName(ref: BuyerRef | null | undefined): string | null {
   if (!ref || typeof ref === 'string') return null;
   const referrer = ref.referred_by;
   if (!referrer || typeof referrer === 'string') return null;
-  return [referrer.lastName, referrer.firstName].filter(Boolean).join(' ').trim() || null;
+  return [referrer.firstName, referrer.lastName].filter(Boolean).join(' ').trim() || null;
 }
 
 export function assetName(ref: AssetRef | null | undefined): string | null {
@@ -602,7 +602,7 @@ export function transactionMethodLabel(row: Purchase): string {
 export function payerDisplayName(row: Purchase): string {
   const user = row.user;
   if (!user || typeof user === 'string') return '—';
-  const parts = [user.lastName, user.firstName].filter(Boolean);
+  const parts = [user.firstName, user.lastName].filter(Boolean);
   return parts.length ? parts.join(' ') : (buyerName(user) ?? '—');
 }
 

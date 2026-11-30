@@ -29,16 +29,16 @@ export function UserProfileHeader({ user }: UserProfileHeaderProps) {
       <div className="flex flex-col md:flex-row justify-between items-start gap-6">
         <div className="flex items-start gap-4">
           <Avatar className="h-20 w-20 border-2 border-white shadow-sm">
-            <AvatarImage src={user.profile_pic} alt={`${user.lastName} ${user.firstName}`} />
+            <AvatarImage src={user.profile_pic} alt={`${user.firstName} ${user.lastName}`} />
             <AvatarFallback className="bg-[#F2F4F7] text-[#475467] text-xl font-semibold">
-              {getInitials(user.lastName, user.firstName)}
+              {getInitials(user.firstName, user.lastName)}
             </AvatarFallback>
           </Avatar>
 
           <div>
             <div className="flex items-center gap-3 mb-1">
               <h1 className="text-2xl font-bold text-[#101828]">
-                {user.lastName} {user.firstName}
+                {user.firstName} {user.lastName}
               </h1>
               <Badge variant="outline" className={`
                 ${user.is_suspended

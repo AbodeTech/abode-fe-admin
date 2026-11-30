@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { ArrowLeft, Copy, ExternalLink, Users } from "lucide-react";
+import { ArrowLeft, Copy, Download, ExternalLink, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,7 @@ import {
   useIsMeetingLive,
   useMeeting,
   useMeetingVerifications,
+  useMeetingAttendanceExport,
   useToggleMeetingActive,
   VerificationsTable,
 } from "@/features/meetings";
@@ -50,6 +51,43 @@ function MeetingDetailContent() {
   });
   const toggle = useToggleMeetingActive();
   const cancelSession = useCancelMeetingSession();
+  const attendanceExport = useMeetingAttendanceExport();
+
+  const downloadAttendance = async () => {
+    if (!meeting) return;
+    try {
+      const rows = await attendanceExport.mutateAsync(meeting.id);
+      if (rows.length === 0) {
+        toast.info("There is no attendance to download yet");
+        return;
+      }
+      const escapeCsv = (value: string | number | boolean | null | undefined) => {
+        const text = value == null ? "" : String(value);
+        return `"${text.replaceAll('"', '""')}"`;
+      };
+      const headers = ["Name", "Email", "Phone", "Region", "Tier", "Verification method", "Source", "Verified at (WAT)"];
+      const lines = rows.map((row) => [
+        `${row.first_name ?? ""} ${row.last_name ?? ""}`.trim(),
+        row.email,
+        row.phone,
+        row.region,
+        row.tier_at_verification,
+        row.method,
+        row.source,
+        row.verified_at ? new Date(row.verified_at).toLocaleString("en-NG", { timeZone: "Africa/Lagos" }) : "",
+      ].map(escapeCsv).join(","));
+      const csv = `\uFEFF${[headers.map(escapeCsv).join(","), ...lines].join("\r\n")}`;
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `attendance-${meeting.slug || meeting.id}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Downloaded ${rows.length.toLocaleString()} attendance records`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Could not download attendance");
+    }
+  };
 
   const copyShareUrl = async () => {
     if (!meeting?.share_url) return;
@@ -275,7 +313,19 @@ function MeetingDetailContent() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-base font-semibold">Join log</h2>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <h2 className="text-base font-semibold">Join log</h2>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 self-start sm:self-auto"
+                onClick={() => void downloadAttendance()}
+                disabled={attendanceExport.isPending || verificationsQuery.isLoading}
+              >
+                <Download className="h-4 w-4" />
+                {attendanceExport.isPending ? "Preparing download…" : "Download attendance"}
+              </Button>
+            </div>
             <p className="text-sm text-muted-foreground">
               {live
                 ? "Verification is open — refreshes every 5 seconds."
