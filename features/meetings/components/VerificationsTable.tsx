@@ -29,9 +29,10 @@ const HEAD =
 interface VerificationsTableProps {
   rows?: MeetingVerification[] | null;
   isLoading?: boolean;
+  emptyMessage?: string;
 }
 
-export function VerificationsTable({ rows, isLoading }: VerificationsTableProps) {
+export function VerificationsTable({ rows, isLoading, emptyMessage = "No verifications yet." }: VerificationsTableProps) {
   if (isLoading) {
     return (
       <Card className="min-w-0 border-none shadow-sm">
@@ -51,9 +52,7 @@ export function VerificationsTable({ rows, isLoading }: VerificationsTableProps)
       <CardContent className="min-w-0 space-y-3 p-3 sm:p-4">
         <AdminMobileStack>
           {safeRows.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              No verifications yet.
-            </p>
+            <p className="py-8 text-center text-sm text-muted-foreground">{emptyMessage}</p>
           ) : (
             safeRows.map((row) => (
               <AdminMobileCard key={row.id} title={verificationDisplayName(row)} subtitle={row.email}>
@@ -79,7 +78,7 @@ export function VerificationsTable({ rows, isLoading }: VerificationsTableProps)
               {safeRows.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
-                    No verifications yet.
+                    {emptyMessage}
                   </TableCell>
                 </TableRow>
               ) : (

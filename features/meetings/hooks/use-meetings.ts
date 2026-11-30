@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiGet, apiGetPaged, apiPatch, apiPost } from '@/lib/api-client';
+import { ApiClientError, apiGet, apiGetPaged, apiPatch, apiPost } from '@/lib/api-client';
 
 import {
   isMeetingLive,
@@ -114,6 +114,55 @@ export const useMeetingVerifications = (
     refetchInterval: opts?.live ? 5_000 : false,
   });
 };
+
+/** Fetch every attendance verification row for a meeting, for client-side CSV export. */
+export const useMeetingAttendanceExport = () =>
+  useMutation({
+    mutationFn: async (meetingId: string) => {
+      const limit = DEFAULT_MEETINGS_LIMIT;
+      const firstPage = await apiGetPaged(
+        `/admin/meetings/${meetingId}/verifications`,
+        MeetingVerificationSchema,
+        { params: { page: 1, limit } },
+      );
+      const totalPages = firstPage.meta.totalPages ?? (
+        firstPage.meta.total === undefined ? undefined : Math.ceil(firstPage.meta.total / limit)
+      );
+      if (totalPages === undefined) {
+        throw new Error('Attendance response is missing pagination details, so the full export cannot be confirmed.');
+      }
+      if (totalPages <= 1) return firstPage.items;
+
+      const rows = [...firstPage.items];
+      for (let page = 2; page <= totalPages; page += 1) {
+        // Keep the export below the API's request throttle. A short pause also
+        // leaves room for normal dashboard queries while large exports run.
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+
+        let attempt = 0;
+        while (true) {
+          try {
+            const result = await apiGetPaged(
+              `/admin/meetings/${meetingId}/verifications`,
+              MeetingVerificationSchema,
+              { params: { page, limit } },
+            );
+            rows.push(...result.items);
+            break;
+          } catch (error) {
+            if (!(error instanceof ApiClientError) || error.statusCode !== 429 || attempt >= 5) {
+              throw error;
+            }
+            const backoffMs = Math.min(2 ** attempt * 2_000, 30_000);
+            attempt += 1;
+            await new Promise((resolve) => setTimeout(resolve, backoffMs));
+          }
+        }
+      }
+
+      return rows;
+    },
+  });
 
 function invalidateMeetings(queryClient: ReturnType<typeof useQueryClient>, id?: string) {
   void queryClient.invalidateQueries({ queryKey: meetingKeys.lists() });

@@ -41,7 +41,7 @@ export function UserProfile({ user }: UserProfileProps) {
         </Avatar>
         <div className="min-w-0 lg:mb-3">
           <h3 className="truncate text-base font-semibold text-[#101828] sm:text-lg lg:font-medium lg:text-2xl">
-            {user.lastName} {user.firstName}
+            {[user.firstName, user.lastName].filter(Boolean).join(" ")}
           </h3>
           <p className="mt-1 break-all text-xs text-[#8A8B9F] sm:text-sm">{user.email}</p>
         </div>
