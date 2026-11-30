@@ -125,10 +125,16 @@ export const useMeetingAttendanceExport = () =>
         MeetingVerificationSchema,
         { params: { page: 1, limit } },
       );
-      if (firstPage.meta.totalPages <= 1) return firstPage.items;
+      const totalPages = firstPage.meta.totalPages ?? (
+        firstPage.meta.total === undefined ? undefined : Math.ceil(firstPage.meta.total / limit)
+      );
+      if (totalPages === undefined) {
+        throw new Error('Attendance response is missing pagination details, so the full export cannot be confirmed.');
+      }
+      if (totalPages <= 1) return firstPage.items;
 
       const rows = [...firstPage.items];
-      for (let page = 2; page <= firstPage.meta.totalPages; page += 1) {
+      for (let page = 2; page <= totalPages; page += 1) {
         // Keep the export below the API's request throttle. A short pause also
         // leaves room for normal dashboard queries while large exports run.
         await new Promise((resolve) => setTimeout(resolve, 1_000));

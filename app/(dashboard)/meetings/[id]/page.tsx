@@ -3,15 +3,17 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { ArrowLeft, Copy, Download, ExternalLink, Users } from "lucide-react";
+import { ArrowLeft, Copy, Download, ExternalLink, ListFilter, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Pagination } from "@/components/shared/Pagination";
 import { SuspensePageFallback } from "@/components/shared/page-content-loader";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useHasPermission } from "@/hooks/use-admin-permission";
 import {
   DEFAULT_DURATION_MINUTES,
@@ -38,6 +40,7 @@ function MeetingDetailContent() {
   const canManage = useHasPermission("manage_meetings");
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [selectedTiers, setSelectedTiers] = useState<string[]>([]);
 
   const meetingQuery = useMeeting(id);
   const meeting = meetingQuery.data;
@@ -52,6 +55,29 @@ function MeetingDetailContent() {
   const toggle = useToggleMeetingActive();
   const cancelSession = useCancelMeetingSession();
   const attendanceExport = useMeetingAttendanceExport();
+  const attendanceRows = verificationsQuery.data?.items ?? [];
+  const availableTiers = Array.from(
+    new Set([
+      ...meeting?.stats.by_referral_status
+        .map((row) => row.referral_status?.trim())
+        .filter((tier): tier is string => Boolean(tier)) ?? [],
+      ...attendanceRows
+        .map((row) => row.tier_at_verification?.trim())
+        .filter((tier): tier is string => Boolean(tier)),
+      ...selectedTiers.filter((tier) => tier !== "__missing__"),
+    ]),
+  ).sort((a, b) => a.localeCompare(b));
+  const filteredAttendanceRows = attendanceRows.filter((row) => {
+    if (selectedTiers.length === 0) return true;
+    const tier = row.tier_at_verification?.trim();
+    return tier ? selectedTiers.includes(tier) : selectedTiers.includes("__missing__");
+  });
+
+  const toggleTier = (tier: string) => {
+    setSelectedTiers((current) =>
+      current.includes(tier) ? current.filter((value) => value !== tier) : [...current, tier],
+    );
+  };
 
   const downloadAttendance = async () => {
     if (!meeting) return;
@@ -315,17 +341,57 @@ function MeetingDetailContent() {
           <div className="space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-base font-semibold">Join log</h2>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-2 self-start sm:self-auto"
-                onClick={() => void downloadAttendance()}
-                disabled={attendanceExport.isPending || verificationsQuery.isLoading}
-              >
-                <Download className="h-4 w-4" />
-                {attendanceExport.isPending ? "Preparing download…" : "Download attendance"}
-              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="justify-start gap-2">
+                      <ListFilter className="h-4 w-4" />
+                      {selectedTiers.length === 0
+                        ? "All tiers"
+                        : `${selectedTiers.length} tier${selectedTiers.length === 1 ? "" : "s"} selected`}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-64 space-y-3">
+                    <div>
+                      <p className="text-sm font-medium">Filter by tier</p>
+                      <p className="text-xs text-muted-foreground">Choose one or more tiers. Clear all to show every tier.</p>
+                    </div>
+                    <div className="max-h-56 space-y-2 overflow-y-auto">
+                      {availableTiers.map((tier) => (
+                        <label key={tier} className="flex cursor-pointer items-center gap-2 text-sm">
+                          <Checkbox checked={selectedTiers.includes(tier)} onCheckedChange={() => toggleTier(tier)} />
+                          <span>{tier}</span>
+                        </label>
+                      ))}
+                      <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <Checkbox checked={selectedTiers.includes("__missing__")} onCheckedChange={() => toggleTier("__missing__")} />
+                        <span>No tier recorded</span>
+                      </label>
+                    </div>
+                    {selectedTiers.length > 0 ? (
+                      <Button variant="ghost" size="sm" className="w-full" onClick={() => setSelectedTiers([])}>
+                        Clear filters
+                      </Button>
+                    ) : null}
+                  </PopoverContent>
+                </Popover>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 self-start sm:self-auto"
+                  onClick={() => void downloadAttendance()}
+                  disabled={attendanceExport.isPending || verificationsQuery.isLoading}
+                >
+                  <Download className="h-4 w-4" />
+                  {attendanceExport.isPending ? "Preparing download…" : "Download attendance"}
+                </Button>
+              </div>
             </div>
+            {selectedTiers.length > 0 ? (
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                Showing {filteredAttendanceRows.length} of {attendanceRows.length} records on this page. The tier filter applies to this page only.
+              </p>
+            ) : null}
             <p className="text-sm text-muted-foreground">
               {live
                 ? "Verification is open — refreshes every 5 seconds."
@@ -338,8 +404,13 @@ function MeetingDetailContent() {
               </div>
             ) : (
               <VerificationsTable
-                rows={verificationsQuery.data?.items ?? []}
+                rows={filteredAttendanceRows}
                 isLoading={verificationsQuery.isLoading}
+                emptyMessage={
+                  selectedTiers.length > 0 && attendanceRows.length > 0
+                    ? "No attendance records match the selected tiers on this page."
+                    : "No verifications yet."
+                }
               />
             )}
             {(verificationsQuery.data?.meta.total ?? 0) > DEFAULT_MEETINGS_LIMIT ? (
