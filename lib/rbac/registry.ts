@@ -66,7 +66,7 @@ export const PAGE_REGISTRY: readonly PageEntry[] = [
   /* ---------- Events ---------- */
   { id: 'meetings', route: '/meetings', label: 'Meetings', group: 'Events', access: { any: ['view_meetings'] } },
   { id: 'recruitment', route: '/recruitment', label: 'Recruitment', group: 'Events', access: { any: ['view_academy'] }, landing: 'recruitment' },
-  { id: 'recruitment-analysis', route: '/recruitment/analysis', label: 'Recruitment Analysis', group: 'Events', access: { any: ['view_recruitment_analysis'] } },
+  { id: 'recruitment-analysis', route: '/recruitment/analysis', label: 'Recruitment Analysis', group: 'Events', access: { any: ['view_academy'] } },
   { id: 'recruitment-new', route: '/recruitment/new', label: 'New programme', access: { any: ['manage_academy'] } },
   { id: 'company-events', route: '/company-events', label: 'Company Events', group: 'Events', access: { any: ['view_company_events'] } },
   { id: 'company-event-new', route: '/company-events/new', label: 'New company event', access: { any: ['manage_company_events'] } },

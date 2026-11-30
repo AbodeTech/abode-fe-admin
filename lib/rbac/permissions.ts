@@ -86,12 +86,6 @@ export const ADMIN_PERMISSIONS = [
   'view_courses',
   'manage_courses',
   'manage_academy_settings',
-  'view_academy',
-  'view_cohort_costs',
-  'manage_cohort_costs',
-  'view_recruitment_analysis',
-  'manage_academy',
-  'export_academy',
   'view_course_learners',
   'manage_credentials',
 
@@ -104,6 +98,8 @@ export const ADMIN_PERMISSIONS = [
   'view_reports',
   'generate_reports',
   'view_audit_logs',
+  // The API health page: daily traffic, errors, email delivery and the fortnight report.
+  'view_monitoring',
 
   'view_dashboard',
 
@@ -183,6 +179,8 @@ export const ADMIN_PERMISSIONS = [
   'view_academy',
   'manage_academy',
   'export_academy',
+  'view_cohort_costs',
+  'manage_cohort_costs',
 
   // Estate updates (admin authors progress posts from the estate's own page;
   // buyers read them on their plot and in the weekly brief).
@@ -241,6 +239,15 @@ export const ADMIN_PERMISSIONS = [
   'view_finance_runs',
   'run_finance_posting',
   'run_finance_reports',
+
+  'view_recovery_windows',
+  'remind_recovery_customers',
+  'send_recovery_terms',
+  'approve_recovery_refunds',
+  // Transactions › Refunds (recovery refunds paid to the customer's bank). Its own keys, not
+  // the withdrawal ones: who may send a refund is decided apart from who runs withdrawals.
+  'view_refund_payouts',
+  'send_refund_payouts',
 
   'view_field_staff',
   'manage_field_staff',
