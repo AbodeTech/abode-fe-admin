@@ -86,6 +86,12 @@ export const ADMIN_PERMISSIONS = [
   'view_courses',
   'manage_courses',
   'manage_academy_settings',
+  'view_academy',
+  'view_cohort_costs',
+  'manage_cohort_costs',
+  'view_recruitment_analysis',
+  'manage_academy',
+  'export_academy',
   'view_course_learners',
   'manage_credentials',
 
@@ -235,7 +241,7 @@ export const ADMIN_PERMISSIONS = [
   'view_finance_runs',
   'run_finance_posting',
   'run_finance_reports',
-  
+
   'view_field_staff',
   'manage_field_staff',
   'assign_field_staff',

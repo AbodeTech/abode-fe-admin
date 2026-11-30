@@ -3,14 +3,13 @@ import { z } from 'zod';
 /**
  * Cohort tests — verified field-for-field against abode-be-v2 staging
  * (src/modules/academy/{dto/test.dto,academy-tests.service,schemas/cohort-test.schema}.ts,
- * PR #65, 2026-09-09). `eligibility_type` is required with no "no gate"
- * option on the real BE — every test is gated on session or series
- * attendance.
+ * PR #65, 2026-09-09). The backend supports tests with no attendance gate.
  */
-export const TEST_ELIGIBILITY_TYPES = ['session', 'series_n_of_m'] as const;
+export const TEST_ELIGIBILITY_TYPES = ['none', 'session', 'series_n_of_m'] as const;
 export type TestEligibilityType = (typeof TEST_ELIGIBILITY_TYPES)[number];
 
 export const TEST_ELIGIBILITY_LABELS: Record<TestEligibilityType, string> = {
+  none: 'No attendance required',
   session: 'Must attend a specific session',
   series_n_of_m: 'Must attend N of M series sessions',
 };

@@ -90,6 +90,7 @@ const rawNavGroups: Array<{
     items: [
       { id: "meetings", icon: <Video /> },
       { id: "recruitment", icon: <GraduationCap /> },
+      { id: "recruitment-analysis", icon: <BarChart3 /> },
       { id: "company-events", icon: <LandPlot /> },
     ]
   },
