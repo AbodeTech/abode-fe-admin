@@ -222,7 +222,9 @@ export const PlanCreationAssetSchema = z.object({
   offers: z
     .array(
       z.looseObject({
-        offer_type: z.enum(['flex', 'full-ownership', 'commercial']),
+        // Every type an estate can carry. Leaving one out rejects the whole list, which
+        // emptied the asset picker wherever all offers are asked for at once.
+        offer_type: z.enum(['flex', 'full-ownership', 'commercial', 'developer-plot']),
         is_active: z.boolean(),
       }),
     )
