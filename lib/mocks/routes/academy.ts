@@ -5,6 +5,7 @@ import {
   seedSessionsForCohort,
 } from './meetings';
 import { body, paged } from './util';
+import { createCohortCostRoutes } from './cohort-costs';
 
 /**
  * Stored shapes are deliberately thin — every derived field (`session_count`,
@@ -221,7 +222,7 @@ type MockTest = {
   slug: string;
   title: string;
   description: string | null;
-  eligibility_type: 'session' | 'series_n_of_m';
+  eligibility_type: 'none' | 'session' | 'series_n_of_m';
   eligibility_meeting_id: string | null;
   eligibility_series_id: string | null;
   eligibility_required_count: number | null;
@@ -310,6 +311,7 @@ const attempts: MockAttempt[] = [
 ];
 
 function eligibilityLabel(test: MockTest): string {
+  if (test.eligibility_type === 'none') return 'No attendance required';
   if (test.eligibility_type === 'session') {
     return test.eligibility_meeting_id
       ? `Must attend session ${test.eligibility_meeting_id}`
@@ -621,6 +623,7 @@ function toReferralCsvRow(r: ReferralRow): string {
 }
 
 export const academyRoutes: MockRoutes = {
+  ...createCohortCostRoutes(id => Boolean(findCohort(id))),
   'GET /admin/academy/programmes': ({ query }) => {
     let rows = [...programmes];
     const q = String(query.q ?? '').trim().toLowerCase();
