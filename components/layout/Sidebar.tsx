@@ -210,6 +210,7 @@ const rawNavGroups: Array<{
     icon: <ShieldCheck />,
     items: [
       { id: "admin-logs", icon: <ScrollText /> },
+      { id: "monitoring", icon: <Activity /> },
       { id: "roles", icon: <ShieldCheck /> },
     ]
   }
