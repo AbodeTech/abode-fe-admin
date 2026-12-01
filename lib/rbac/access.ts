@@ -34,8 +34,8 @@ export interface AccessSubject {
   isSuperAdmin: boolean;
   /** The union the server resolved: roles plus the person's extras. */
   permissions: ReadonlySet<string>;
-  /** Normalized names of primary and additional roles. */
-  roleNames: ReadonlySet<string>;
+  /** Normalized names of primary and additional roles, when supplied. */
+  roleNames?: ReadonlySet<string>;
   /** Which records the person holds. A record not yet known is `undefined`. */
   records: Partial<Record<AccessRecord, boolean>>;
 }
@@ -43,7 +43,6 @@ export interface AccessSubject {
 export const NO_ACCESS_SUBJECT: AccessSubject = {
   isSuperAdmin: false,
   permissions: new Set(),
-  roleNames: new Set(),
   records: {},
 };
 
@@ -79,7 +78,7 @@ export function canAccess(subject: AccessSubject, rule: AccessRule): boolean {
   const byRole =
     !('roleNames' in rule) ||
     !rule.roleNames ||
-    rule.roleNames.some((name) => subject.roleNames.has(name.trim().toLowerCase()));
+    rule.roleNames.some((name) => subject.roleNames?.has(name.trim().toLowerCase()) ?? false);
   if (byKey && byRole) return true;
 
   return byRole && rule.record ? subject.records[rule.record] === true : false;
