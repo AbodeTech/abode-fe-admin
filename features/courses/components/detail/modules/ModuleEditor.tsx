@@ -26,7 +26,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  RICH_TEXT_PREVIEW_CLASSES,
+  RichTextEditor,
+  isRichTextEmpty,
+  normaliseRichText,
+  sanitiseRichText,
+} from "@/components/shared/RichTextEditor";
 import { PageContentLoader } from "@/components/shared/page-content-loader";
 
 import { useModules } from "../../../hooks/use-modules";
@@ -46,38 +52,9 @@ import type { ContentBlockRef } from "../../../schemas/course.schema";
 import { getErrorMessage } from "../../../utils/error-message";
 
 /**
- * Text blocks store raw HTML (`payload.html`) — that's the BE's contract,
- * not something an admin should have to type. These keep the textarea in
- * plain text: `toHtml` escapes and wraps each blank-line-separated paragraph
- * before saving, `fromHtml` reverses it for editing (via a throwaway DOM
- * node — safe here since we only ever read `.textContent`, never re-insert
- * it unsanitized).
+ * Text blocks store HTML (`payload.html`, the BE's contract). Admins write them in a rich text
+ * editor; the learner app shows the same HTML, cleaned.
  */
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function plainTextToHtml(text: string): string {
-  return text
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br />")}</p>`)
-    .join("");
-}
-
-function htmlToPlainText(html: string): string {
-  const container = document.createElement("div");
-  container.innerHTML = html;
-  return Array.from(container.querySelectorAll("p"))
-    .map((p) => p.textContent ?? "")
-    .join("\n\n")
-    .trim() || (container.textContent ?? "").trim();
-}
-
 const BLOCK_LABELS: Record<BlockType, string> = {
   text: "Text",
   image: "Image",
@@ -394,20 +371,14 @@ function BlockRow({
         {block.type === "text" ? (
           editingText ? (
             <div className="space-y-2">
-              <Textarea
-                rows={4}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder="Plain text — leave a blank line between paragraphs."
-                autoFocus
-              />
+              <RichTextEditor value={text} onChange={setText} placeholder="Write the lesson text…" />
               <div className="flex gap-2">
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!text.trim()}
+                  disabled={isRichTextEmpty(text)}
                   onClick={() => {
-                    onUpdatePayload({ html: plainTextToHtml(text) });
+                    onUpdatePayload({ html: normaliseRichText(text) });
                     setEditingText(false);
                   }}
                 >
@@ -423,14 +394,14 @@ function BlockRow({
               type="button"
               className="w-full text-left"
               onClick={() => {
-                setText(htmlToPlainText(String(block.payload.html ?? "")));
+                setText(String(block.payload.html ?? ""));
                 setEditingText(true);
               }}
             >
               {block.payload.html ? (
                 <div
-                  className="text-sm leading-relaxed text-foreground/90 [&_p]:mb-2 last:[&_p]:mb-0"
-                  dangerouslySetInnerHTML={{ __html: String(block.payload.html) }}
+                  className={RICH_TEXT_PREVIEW_CLASSES}
+                  dangerouslySetInnerHTML={{ __html: sanitiseRichText(String(block.payload.html)) }}
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">Click to write…</p>
@@ -584,7 +555,7 @@ export function ModuleEditor() {
               onCancel={() => setAddingKind(null)}
               onCreate={(text) => {
                 createBlock.mutate(
-                  { type: "text", payload: { html: plainTextToHtml(text) } },
+                  { type: "text", payload: { html: normaliseRichText(text) } },
                   {
                     onSuccess: () => setAddingKind(null),
                     onError: (err) => toast.error(getErrorMessage(err, "Couldn't add the block.")),
@@ -642,15 +613,9 @@ function TextBlockCreator({ onCreate, onCancel }: { onCreate: (text: string) => 
   return (
     <div className="space-y-2">
       <Label className="text-xs">Text</Label>
-      <Textarea
-        rows={4}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Plain text — leave a blank line between paragraphs."
-        autoFocus
-      />
+      <RichTextEditor value={text} onChange={setText} placeholder="Write the lesson text…" />
       <div className="flex gap-2">
-        <Button type="button" size="sm" disabled={!text.trim()} onClick={() => onCreate(text)}>
+        <Button type="button" size="sm" disabled={isRichTextEmpty(text)} onClick={() => onCreate(text)}>
           Add
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
