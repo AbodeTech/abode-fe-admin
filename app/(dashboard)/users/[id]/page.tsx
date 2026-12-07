@@ -15,7 +15,6 @@ import {
   useUserAssociatePro,
   useUserBankDetails,
   useUserCampaignStandings,
-  useUserDetailTransactions,
   useUserKyc,
 } from "@/features/users/hooks/use-user-detail";
 import { UserKycSection } from "@/features/users/components/detail/UserKycSection";
@@ -37,8 +36,6 @@ export default function UserDetailsPage() {
 
   const { data: user, isLoading, error } = useUserDetails(id);
   const { data: referrals } = useUserReferrals(id);
-  const { data: commissionTx } = useUserDetailTransactions(id, "commission");
-  const { data: otherTx } = useUserDetailTransactions(id, "other");
   const { data: kyc, isLoading: kycLoading } = useUserKyc(id, canViewKyc);
   const { data: bank, isLoading: bankLoading } = useUserBankDetails(id, canViewBank);
   const { data: associatePro, isLoading: associateProLoading } = useUserAssociatePro(id);
@@ -101,7 +98,7 @@ export default function UserDetailsPage() {
 
       <UserAssetsList userId={id} userEmail={user.email} />
 
-      <UserTransactions commission={commissionTx} other={otherTx} />
+      <UserTransactions key={id} userId={id} />
 
       <UserReferralsTable referrals={referrals ?? []} />
 

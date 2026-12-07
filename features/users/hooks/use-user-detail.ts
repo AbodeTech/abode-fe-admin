@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { apiGet, apiGetPaged } from '@/lib/api-client';
 
@@ -17,6 +17,7 @@ import { toUserAsset, toUserDetail, toUserTransaction } from '../lib/map-user-de
 import { userKeys } from './query-keys';
 
 const DETAIL_PAGE_LIMIT = 100;
+export const USER_TRANSACTION_PAGE_SIZE = 10;
 
 export function useUserCore(id: string) {
   return useQuery({
@@ -79,18 +80,22 @@ export function useUserDetailAssets(id: string) {
 
 export function useUserDetailTransactions(
   id: string,
-  category: 'commission' | 'other' | 'all' = 'all'
+  category: 'commission' | 'other',
+  page: number
 ) {
+  const params = { category, page, limit: USER_TRANSACTION_PAGE_SIZE };
+
   return useQuery({
-    queryKey: userKeys.transactions(id, { category, page: 1, limit: DETAIL_PAGE_LIMIT }),
+    queryKey: userKeys.transactions(id, params),
     queryFn: async () => {
-      const { items } = await apiGetPaged(
+      const { items, meta } = await apiGetPaged(
         `/admin/users/${id}/transactions`,
         AdminUserDetailRowSchema,
-        { params: { page: 1, limit: DETAIL_PAGE_LIMIT, category } }
+        { params }
       );
-      return items.map(toUserTransaction);
+      return { items: items.map(toUserTransaction), total: meta.total ?? items.length };
     },
+    placeholderData: keepPreviousData,
     enabled: !!id,
   });
 }
