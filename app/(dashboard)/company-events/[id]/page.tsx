@@ -43,6 +43,7 @@ import {
   useSaveEventAllocations,
   useResendEventInvite,
   useUpdateEventStatus,
+  useSetRegistrationPaused,
   type EligibilityTier,
   type EventAllocation,
   type EventEligibleClient,
@@ -158,6 +159,7 @@ function EventDetailContent() {
   const exportAllocations = useEventAllocationsExport();
   const exportRegistrations = useEventRegistrationsExport();
   const updateEventStatus = useUpdateEventStatus();
+  const setRegistrationPaused = useSetRegistrationPaused();
 
   const view = (searchParams.get("view") as "allocation" | "analytics" | "registrations" | null) ?? "allocation";
 
@@ -348,6 +350,8 @@ function EventDetailContent() {
             pickup_location: row.pickup_location ?? "",
             size_reserved: row.size_reserved,
             eligibility_tier: row.eligibility_tier,
+            representative_name: row.representative?.name ?? "",
+            representative_email: row.representative?.email ?? "",
             invited_on: row.created_at,
             checked_in_at: row.checked_in_at ?? '',
             confirmed_at: row.confirmed_at ?? '',
@@ -378,8 +382,12 @@ function EventDetailContent() {
               phone: row.phone,
               category: row.category,
               attending_as: row.getting_land ? 'Getting land' : 'Visitor',
+              size: row.size_reserved ?? "",
+              size_unit: row.size_reserved != null ? row.size_unit ?? event?.size_unit ?? "sqm" : "",
               status: row.status ?? '',
               pickup_location: row.pickup_location ?? "",
+              representative_name: row.representative?.name ?? "",
+              representative_email: row.representative?.email ?? "",
               checked_in_at: row.checked_in_at ?? '',
               confirmed_at: row.confirmed_at ?? '',
               submitted_at: row.submitted_at ?? "",
@@ -412,6 +420,19 @@ function EventDetailContent() {
       {
         onSuccess: () => toast.success("Event reopened"),
         onError: (error) => toast.error(error.message || "Failed to reopen event"),
+      }
+    );
+  };
+
+  const handleTogglePause = (paused: boolean) => {
+    if (!eventId) return;
+    setRegistrationPaused.mutate(
+      { eventId, paused },
+      {
+        onSuccess: () =>
+          toast.success(paused ? "Registration paused" : "Registration resumed"),
+        onError: (error) =>
+          toast.error(error.message || (paused ? "Failed to pause registration" : "Failed to resume registration")),
       }
     );
   };
@@ -464,8 +485,29 @@ function EventDetailContent() {
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{event.title}</h1>
             <Badge variant="secondary">{event.type === "allocation" ? "Allocation" : "Site Inspection"}</Badge>
             <Badge variant="outline">{event.status}</Badge>
+            {event.registration_paused && event.status !== "closed" && (
+              <Badge className="border-amber-200 bg-amber-50 text-amber-700" variant="outline">
+                Registration paused
+              </Badge>
+            )}
           </div>
           <div className="flex items-center gap-2">
+            {event.status !== "closed" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleTogglePause(!event.registration_paused)}
+                disabled={setRegistrationPaused.isPending}
+                title={
+                  event.registration_paused
+                    ? "Let people register again"
+                    : "Stop new sign-ups: they see \"Registration is currently closed due to capacity reached\""
+                }
+              >
+                {setRegistrationPaused.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {event.registration_paused ? "Resume registration" : "Pause registration"}
+              </Button>
+            )}
             {event.status === "draft" && (
               <Button size="sm" onClick={handlePublish} disabled={updateEventStatus.isPending}>
                 {updateEventStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -520,6 +562,12 @@ function EventDetailContent() {
           )}
           {event.status === 'closed' && (
             <p className="mt-3 text-sm text-muted-foreground">Public registration is closed for this event.</p>
+          )}
+          {event.status !== 'closed' && event.registration_paused && (
+            <p className="mt-3 text-sm text-amber-600">
+              Registration is paused. Visitors and invited buyers see &ldquo;Registration is currently closed due to
+              capacity reached&rdquo;. You can still register people on their behalf.
+            </p>
           )}
           {event.status === 'published' && event.open_registration !== false && registrationLink && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -649,6 +697,13 @@ function EventDetailContent() {
               usedSize={usedSize}
               onSave={handleSave}
               isSaving={saveAllocations.isPending}
+              saveBlockedReason={
+                event.status === "draft"
+                  ? "Publish this event before inviting — invitations are emailed as soon as you save."
+                  : event.status === "closed"
+                    ? "This event is closed. Reopen it to invite more clients."
+                    : null
+              }
             />
 
             <Pagination count={eligibleData?.meta.total ?? 0} currentIdx={page} limit={DEFAULT_EVENT_ELIGIBLE_LIMIT} />

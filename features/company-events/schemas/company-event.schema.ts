@@ -65,6 +65,8 @@ export const CompanyEventSchema = z.object({
   size_unit: z.string().nullable().optional(),
   status: CompanyEventStatusSchema,
   open_registration: z.boolean().optional(),
+  /** Admin paused all sign-ups (capacity reached). Public page and invite links show it as closed. */
+  registration_paused: z.boolean().optional(),
   created_by: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -150,6 +152,12 @@ export type RegistrationCategory = z.infer<typeof RegistrationCategorySchema>;
  * `category`/`pickup_location` come off the linked `EventRegistration` and
  * are `null` until that person registers.
  */
+export const EventRepresentativeSchema = z.object({
+  name: z.string(),
+  email: z.string(),
+});
+export type EventRepresentative = z.infer<typeof EventRepresentativeSchema>;
+
 export const EventAllocationSchema = z.object({
   allocation_id: z.string(),
   attendance_id: z.string().nullable().optional(),
@@ -165,6 +173,8 @@ export const EventAllocationSchema = z.object({
   allocation_status: z.enum(['allocated', 'cancelled']).optional(),
   eligibility_tier: EligibilityTierSchema,
   size_reserved: z.number(),
+  /** Someone attending in the buyer's place, named on the registration form. */
+  representative: EventRepresentativeSchema.nullable().optional(),
   email_status: InviteEmailStatusSchema,
   invite_sent_at: z.string().nullable(),
   registered_at: z.string().nullable(),
@@ -244,6 +254,11 @@ export const EventRegistrationRowSchema = z.object({
   pickup_location: z.string().nullable(),
   pickup_location_id: z.string().nullable().optional(),
   waitlisted: z.boolean().optional(),
+  /** Land reserved for this person at the event; null for visitors (no allocation). */
+  size_reserved: z.number().nullable().optional(),
+  size_unit: z.string().nullable().optional(),
+  /** Someone attending in the registrant's place, named on the registration form. */
+  representative: EventRepresentativeSchema.nullable().optional(),
   checked_in_at: z.string().nullable().optional(),
   confirmed_at: z.string().nullable().optional(),
   submitted_at: z.string().nullable(),

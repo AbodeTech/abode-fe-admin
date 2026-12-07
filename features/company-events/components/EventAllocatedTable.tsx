@@ -169,6 +169,12 @@ export function EventAllocatedTable({
                 <AdminMobileField label="Attendance" value={<StatusBadge status={row.status} landStatus={row.allocation_status} />} />
                 <AdminMobileField label="Size reserved" value={`${formatNumber(row.size_reserved)} ${unit}`} />
                 <AdminMobileField label="Pickup" value={row.pickup_location ?? "—"} />
+                {row.representative ? (
+                  <AdminMobileField
+                    label="Representative"
+                    value={`${row.representative.name} · ${row.representative.email}`}
+                  />
+                ) : null}
                 <AdminMobileField label="Invited on" value={formatDate(row.created_at)} />
                 <div className="flex justify-end border-t border-border pt-2">
                   <RowActions
@@ -231,6 +237,11 @@ export function EventAllocatedTable({
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       <span className="block">{row.email ?? "—"}</span>
                       <span className="block text-muted-foreground">{row.phone || "—"}</span>
+                      {row.representative ? (
+                        <span className="mt-1.5 block text-xs text-amber-700">
+                          Representative: {row.representative.name} · {row.representative.email}
+                        </span>
+                      ) : null}
                     </TableCell>
                     <TableCell className="align-top whitespace-nowrap px-4 py-4">
                       <StatusBadge status={row.status} landStatus={row.allocation_status} />
