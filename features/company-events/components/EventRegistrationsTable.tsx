@@ -83,6 +83,7 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
           ) : (
             safeRows.map((row) => (
               <AdminMobileCard key={row.registration_id} title={row.name} subtitle={row.email}>
+                <AdminMobileField label="Referred by" value={<ReferrerCell row={row} />} />
                 <AdminMobileField label="Category" value={<Badge variant="secondary">{CATEGORY_LABELS[row.category]}</Badge>} />
                 <AdminMobileField label="Attending as" value={row.getting_land ? 'Getting land' : 'Visitor'} />
                 <AdminMobileField label="Size" value={formatSize(row)} />
@@ -94,7 +95,6 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                     value={`${row.representative.name} · ${row.representative.email}`}
                   />
                 ) : null}
-                <AdminMobileField label="Referred by" value={<ReferrerCell row={row} />} />
                 <AdminMobileField label="Submitted" value={formatDateTime(row.submitted_at)} />
                 {onChangePickup && row.status !== 'cancelled' && <Button variant="outline" size="sm" onClick={() => onChangePickup(row)}>Change pickup</Button>}
               </AdminMobileCard>
@@ -112,6 +112,9 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                 <TableHead className="min-w-52 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Contact
                 </TableHead>
+                <TableHead className="min-w-44 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Referred by
+                </TableHead>
                 <TableHead className="min-w-28 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Category
                 </TableHead>
@@ -120,9 +123,6 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                 <TableHead className="min-w-28 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Status</TableHead>
                 <TableHead className="min-w-40 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Pickup
-                </TableHead>
-                <TableHead className="min-w-44 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Referred by
                 </TableHead>
                 <TableHead className="min-w-40 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Submitted
@@ -152,6 +152,9 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                         </span>
                       ) : null}
                     </TableCell>
+                    <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
+                      <ReferrerCell row={row} />
+                    </TableCell>
                     <TableCell className="align-top whitespace-nowrap px-4 py-4">
                       <Badge variant="secondary">{CATEGORY_LABELS[row.category]}</Badge>
                     </TableCell>
@@ -160,9 +163,6 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                     <TableCell className="align-top px-4 py-4">{row.status ?? 'Registered'}</TableCell>
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       {row.pickup_location ?? "—"}
-                    </TableCell>
-                    <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
-                      <ReferrerCell row={row} />
                     </TableCell>
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       {formatDateTime(row.submitted_at)}
