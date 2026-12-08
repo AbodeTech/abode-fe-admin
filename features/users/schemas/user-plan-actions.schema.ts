@@ -145,6 +145,7 @@ export const RelocationPlanPayloadSchema = z.object({
   size_sqm: z.number().int().positive(),
   number_of_units: z.number().int().positive(),
   queue_signature_reminder: z.boolean().optional(),
+  start_date: z.string().optional(),
   asset_price: z.number().nonnegative().optional(),
   initial_payment: z.number().nonnegative().optional(),
   monthly_payment: z.number().nonnegative().optional(),
