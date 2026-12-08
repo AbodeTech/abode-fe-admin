@@ -53,7 +53,12 @@ type BaseProps = {
 
 type RelocationProps = BaseProps & {
   carryOverAmount: number;
+  /** Start date of the plan being closed, offered as the replacement's start date. */
+  oldPlanStartDate?: string;
 };
+
+const localDay = (value: Date) =>
+  `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 
 const asOptionalNumber = (value: string) => (value.trim() ? Number(value) : undefined);
 
@@ -80,6 +85,13 @@ export function CloseAndRelocatePlanModal(props: RelocationProps) {
   const [allocationPct, setAllocationPct] = useState('');
   const [reason, setReason] = useState('');
   const [notify, setNotify] = useState(true);
+  const [startDate, setStartDate] = useState('');
+  const today = localDay(new Date());
+  const oldStart =
+    props.oldPlanStartDate && !Number.isNaN(new Date(props.oldPlanStartDate).getTime())
+      ? new Date(props.oldPlanStartDate)
+      : null;
+  const startDateValid = !startDate || startDate <= today;
 
   const requiredFlexTermsPresent = [size, units, assetPrice, initial, monthly, tenor].every(
     (value) => value.trim() !== '',
@@ -151,6 +163,11 @@ export function CloseAndRelocatePlanModal(props: RelocationProps) {
           size_sqm: Number(size),
           number_of_units: Number(units),
           queue_signature_reminder: true,
+          // Blank or today means "starts now"; an earlier day is sent at midday so it stays that day.
+          start_date:
+            startDate && startDate < today
+              ? new Date(`${startDate}T12:00:00`).toISOString()
+              : undefined,
           asset_price: asOptionalNumber(assetPrice),
           initial_payment: asOptionalNumber(initial),
           monthly_payment: asOptionalNumber(monthly),
@@ -252,6 +269,39 @@ export function CloseAndRelocatePlanModal(props: RelocationProps) {
               </>
             )}
             {field('Allocation threshold (%)', allocationPct, setAllocationPct)}
+            <div className="space-y-2">
+              <Label>Plan start date</Label>
+              <Input
+                type="date"
+                max={today}
+                value={startDate}
+                onChange={(event) => setStartDate(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Payment dates and the tenor run from this date. Leave blank to start today.
+                {oldStart ? (
+                  <>
+                    {' '}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => setStartDate(localDay(oldStart))}
+                    >
+                      Use the old plan&apos;s start date (
+                      {oldStart.toLocaleDateString('en-NG', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                      )
+                    </button>
+                  </>
+                ) : null}
+              </p>
+              {!startDateValid ? (
+                <p className="text-xs text-destructive">The start date cannot be in the future.</p>
+              ) : null}
+            </div>
           </div>
           {type !== 'flex' ? (
             <div
@@ -296,7 +346,8 @@ export function CloseAndRelocatePlanModal(props: RelocationProps) {
               reason.trim().length < 15 ||
               (type === 'flex' ? !requiredFlexTermsPresent : !requiredLandTermsPresent) ||
               (type !== 'flex' && !carryOverMatches) ||
-              !termsAreValid
+              !termsAreValid ||
+              !startDateValid
             }
             onClick={submit}
           >

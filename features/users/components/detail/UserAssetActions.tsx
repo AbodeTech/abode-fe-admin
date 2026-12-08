@@ -272,6 +272,7 @@ export function UserAssetActions({ userId, asset, email }: UserAssetActionsProps
         open={showRelocate}
         onOpenChange={setShowRelocate}
         carryOverAmount={pd.amount_paid + (asset.document_plan?.amount_paid ?? 0)}
+        oldPlanStartDate={pd.start_date}
         {...target}
       />
       {showCommissionConfig && (
