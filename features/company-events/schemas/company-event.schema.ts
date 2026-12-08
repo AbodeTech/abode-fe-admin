@@ -158,6 +158,14 @@ export const EventRepresentativeSchema = z.object({
 });
 export type EventRepresentative = z.infer<typeof EventRepresentativeSchema>;
 
+/**
+ * For an invited buyer who never registered: moved_to_next cancels the place here so the plan is
+ * eligible for the next allocation; ended keeps the land theirs here with no further invite.
+ */
+export const NON_REGISTRANT_OUTCOMES = ['moved_to_next', 'ended'] as const;
+export const NonRegistrantOutcomeSchema = z.enum(NON_REGISTRANT_OUTCOMES);
+export type NonRegistrantOutcome = z.infer<typeof NonRegistrantOutcomeSchema>;
+
 export const EventAllocationSchema = z.object({
   allocation_id: z.string(),
   attendance_id: z.string().nullable().optional(),
@@ -182,6 +190,15 @@ export const EventAllocationSchema = z.object({
   confirmed_at: z.string().nullable(),
   cancelled_at: z.string().nullable(),
   created_at: z.string(),
+  /** What an admin decided for an invited buyer who never registered; null until decided. */
+  outcome: NonRegistrantOutcomeSchema.nullable().optional(),
+  outcome_at: z.string().nullable().optional(),
+  outcome_reason: z.string().nullable().optional(),
+  /** How much of the development levy on this plan is paid. */
+  dev_levy: z
+    .object({ state: z.enum(['paid', 'partial', 'none']), paid_pct: z.number() })
+    .nullable()
+    .optional(),
 });
 export type EventAllocation = z.infer<typeof EventAllocationSchema>;
 
@@ -262,6 +279,11 @@ export const EventRegistrationRowSchema = z.object({
   checked_in_at: z.string().nullable().optional(),
   confirmed_at: z.string().nullable().optional(),
   submitted_at: z.string().nullable(),
+  /** Who referred this person on Abode; null when nobody did or they have no account. */
+  referrer: z
+    .object({ name: z.string(), email: z.string().nullable(), phone: z.string().nullable() })
+    .nullable()
+    .optional(),
 });
 export type EventRegistrationRow = z.infer<typeof EventRegistrationRowSchema>;
 
@@ -274,6 +296,8 @@ export type EventRegistrationRow = z.infer<typeof EventRegistrationRowSchema>;
  * registrations collection. Only 'allocation'-type events have this endpoint
  * (`NOT_AN_ALLOCATION_EVENT` otherwise).
  */
+const CountSizeSchema = z.object({ count: z.number(), size: z.number() });
+
 export const EventAnalyticsSchema = z.object({
   event_id: z.string(),
   title: z.string(),
@@ -329,5 +353,81 @@ export const EventAnalyticsSchema = z.object({
     utilization_pct: z.number().nullable(),
     size_unit: z.string(),
   }),
+  /** Land on this event: budget, invited, registered, still waiting, decided. Sizes in the event's unit. */
+  land: z
+    .object({
+      budget: z.number().nullable(),
+      invited: CountSizeSchema,
+      registered: CountSizeSchema,
+      not_registered: CountSizeSchema,
+      ended: CountSizeSchema,
+      moved_to_next: CountSizeSchema,
+      not_invited: z.number().nullable(),
+    })
+    .optional(),
+  by_size: z
+    .array(
+      z.object({
+        size: z.number(),
+        invited: z.number(),
+        invited_size: z.number(),
+        registered: z.number(),
+        registered_size: z.number(),
+        not_registered: z.number(),
+        not_registered_size: z.number(),
+        ended: z.number(),
+        dev_levy_paid: z.number(),
+      })
+    )
+    .optional(),
+  dev_levy: z
+    .object({
+      bands: z.array(
+        z.object({
+          band: z.enum(['paid', '75_99', '50_74', 'under_50', 'none']),
+          buyers: z.number(),
+          registered: z.number(),
+          not_registered: z.number(),
+          size: z.number(),
+        })
+      ),
+      partial_avg_pct: z.number().nullable(),
+    })
+    .optional(),
+  buses: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        seat_limit: z.number().nullable(),
+        buyers: z.number(),
+        buyers_size: z.number(),
+        visitors: z.number(),
+        total: z.number(),
+      })
+    )
+    .optional(),
+  representatives: z
+    .object({
+      count: z.number(),
+      items: z.array(
+        z.object({
+          buyer: z.string(),
+          size: z.number(),
+          representative: z.string(),
+          email: z.string().nullable(),
+          pickup: z.string().nullable(),
+        })
+      ),
+    })
+    .optional(),
+  steps: z
+    .object({
+      invited: CountSizeSchema,
+      registered: CountSizeSchema,
+      checked_in: CountSizeSchema,
+      confirmed: CountSizeSchema,
+    })
+    .optional(),
 });
 export type EventAnalytics = z.infer<typeof EventAnalyticsSchema>;

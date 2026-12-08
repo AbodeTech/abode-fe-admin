@@ -1,66 +1,90 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export type InvitedAttendanceFilter = "all" | "invited" | "registered" | "checked_in" | "confirmed";
+export type InvitedAttendanceFilter =
+  | "all"
+  | "not_registered"
+  | "registered"
+  | "checked_in"
+  | "confirmed"
+  | "moved_to_next"
+  | "ended";
 
 const attendanceFilters: { label: string; value: InvitedAttendanceFilter }[] = [
   { label: "All", value: "all" },
-  { label: "Invited (not replied)", value: "invited" },
+  { label: "Not registered", value: "not_registered" },
   { label: "Registered", value: "registered" },
   { label: "Checked in", value: "checked_in" },
   { label: "Confirmed", value: "confirmed" },
+  { label: "Moved to next", value: "moved_to_next" },
+  { label: "Ended here", value: "ended" },
 ];
+
+/** Splits a tab into the list query's `status` / `decision` filters. */
+export function invitedFilterToQuery(value: InvitedAttendanceFilter): {
+  status?: "registered" | "checked_in" | "confirmed";
+  decision?: "not_registered" | "moved_to_next" | "ended";
+} {
+  switch (value) {
+    case "registered":
+    case "checked_in":
+    case "confirmed":
+      return { status: value };
+    case "not_registered":
+    case "moved_to_next":
+    case "ended":
+      return { decision: value };
+    default:
+      return {};
+  }
+}
+
+export function parseInvitedFilter(raw: string | null): InvitedAttendanceFilter {
+  if (raw === "invited") return "not_registered"; // old links
+  return attendanceFilters.some((f) => f.value === raw) ? (raw as InvitedAttendanceFilter) : "all";
+}
 
 interface InvitedClientsFiltersProps {
   search: string;
   attendance: InvitedAttendanceFilter;
   onSearchChange: (value: string) => void;
   onAttendanceChange: (value: InvitedAttendanceFilter) => void;
+  /** Optional counts shown beside each tab label. */
+  counts?: Partial<Record<InvitedAttendanceFilter, number>>;
 }
 
-/** Search and attendance filter for the Invited clients table; both run on the server. */
+/** Attendance tabs and search for the Invited clients table; both run on the server. */
 export function InvitedClientsFilters({
   search,
   attendance,
   onSearchChange,
   onAttendanceChange,
+  counts,
 }: InvitedClientsFiltersProps) {
   return (
-    <section className="grid min-w-0 grid-cols-1 gap-3 sm:gap-4 md:grid-cols-3">
-      <div className="min-w-0 space-y-2 md:col-span-2">
-        <Label className="text-sm text-muted-foreground">Search</Label>
-        <Input
-          className="min-w-0"
-          placeholder="Search by client name, email, or phone"
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-        />
-      </div>
-
-      <div className="min-w-0 space-y-2">
-        <Label className="text-sm text-muted-foreground">Attendance</Label>
-        <Select value={attendance} onValueChange={(value) => onAttendanceChange(value as InvitedAttendanceFilter)}>
-          <SelectTrigger className="h-10 w-full min-w-0 sm:h-9">
-            <SelectValue placeholder="All" />
-          </SelectTrigger>
-          <SelectContent>
+    <section className="flex min-w-0 flex-col gap-3">
+      <Tabs value={attendance} onValueChange={(value) => onAttendanceChange(value as InvitedAttendanceFilter)}>
+        <div className="-mx-1 overflow-x-auto px-1">
+          <TabsList className="w-max">
             {attendanceFilters.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
+              <TabsTrigger key={option.value} value={option.value} className="gap-1.5">
                 {option.label}
-              </SelectItem>
+                {counts?.[option.value] != null && (
+                  <span className="text-xs tabular-nums text-muted-foreground">{counts[option.value]}</span>
+                )}
+              </TabsTrigger>
             ))}
-          </SelectContent>
-        </Select>
-      </div>
+          </TabsList>
+        </div>
+      </Tabs>
+      <Input
+        className="min-w-0 md:max-w-md"
+        placeholder="Search by client name, email, or phone"
+        value={search}
+        onChange={(event) => onSearchChange(event.target.value)}
+      />
     </section>
   );
 }

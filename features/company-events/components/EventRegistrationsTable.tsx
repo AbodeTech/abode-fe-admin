@@ -40,6 +40,18 @@ const formatDateTime = (value?: string | null) => {
   return date.toLocaleString();
 };
 
+/** The Abode referrer of the registrant, with their contact underneath. */
+function ReferrerCell({ row }: { row: EventRegistrationRow }) {
+  if (!row.referrer) return <span className="text-muted-foreground">—</span>;
+  const contact = [row.referrer.email, row.referrer.phone].filter(Boolean).join(" · ");
+  return (
+    <span className="block">
+      <span className="block font-medium">{row.referrer.name || "—"}</span>
+      {contact ? <span className="block text-xs text-muted-foreground">{contact}</span> : null}
+    </span>
+  );
+}
+
 interface EventRegistrationsTableProps {
   rows?: EventRegistrationRow[] | null;
   isLoading?: boolean;
@@ -82,6 +94,7 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                     value={`${row.representative.name} · ${row.representative.email}`}
                   />
                 ) : null}
+                <AdminMobileField label="Referred by" value={<ReferrerCell row={row} />} />
                 <AdminMobileField label="Submitted" value={formatDateTime(row.submitted_at)} />
                 {onChangePickup && row.status !== 'cancelled' && <Button variant="outline" size="sm" onClick={() => onChangePickup(row)}>Change pickup</Button>}
               </AdminMobileCard>
@@ -108,6 +121,9 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                 <TableHead className="min-w-40 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Pickup
                 </TableHead>
+                <TableHead className="min-w-44 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Referred by
+                </TableHead>
                 <TableHead className="min-w-40 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Submitted
                 </TableHead>
@@ -117,7 +133,7 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
             <TableBody>
               {safeRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="whitespace-normal px-4 py-12 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={10}className="whitespace-normal px-4 py-12 text-center text-sm text-muted-foreground">
                     No one has registered yet.
                   </TableCell>
                 </TableRow>
@@ -144,6 +160,9 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                     <TableCell className="align-top px-4 py-4">{row.status ?? 'Registered'}</TableCell>
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       {row.pickup_location ?? "—"}
+                    </TableCell>
+                    <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
+                      <ReferrerCell row={row} />
                     </TableCell>
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       {formatDateTime(row.submitted_at)}
