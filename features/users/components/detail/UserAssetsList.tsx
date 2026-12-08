@@ -81,10 +81,18 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
       )
     : (assets ?? []);
 
-  const flexAssets = visibleAssets.filter((asset) => asset.payment_details?.asset_type === "flex");
-  const fullOwnershipAssets = visibleAssets.filter((asset) => asset.payment_details?.asset_type === "full-ownership");
-  const commercialAssets = visibleAssets.filter((asset) => asset.payment_details?.asset_type === "commercial");
-  const otherAssets = visibleAssets.filter((asset) => {
+  // Closed and cancelled plans sink to the bottom of each section, so the live ones come first.
+  const ordered = [...visibleAssets].sort(
+    (a, b) => Number(isEndedPlan(a.status)) - Number(isEndedPlan(b.status))
+  );
+  // A relocation note names the other plan by its asset id, found among this user's plans.
+  const uniqueIdOf = (planId?: string | null) =>
+    planId ? (assets ?? []).find((a) => a._id === planId)?.payment_details?.unique_asset_id || null : null;
+
+  const flexAssets = ordered.filter((asset) => asset.payment_details?.asset_type === "flex");
+  const fullOwnershipAssets = ordered.filter((asset) => asset.payment_details?.asset_type === "full-ownership");
+  const commercialAssets = ordered.filter((asset) => asset.payment_details?.asset_type === "commercial");
+  const otherAssets = ordered.filter((asset) => {
     const type = asset.payment_details?.asset_type;
     return type !== "flex" && type !== "full-ownership" && type !== "commercial";
   });
@@ -133,12 +141,16 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
 
     const landProgress = landPrice > 0 ? (amountPaid / landPrice) * 100 : 0;
     const documentProgress = documentPrice > 0 ? (documentAmountPaid / documentPrice) * 100 : 0;
-    const isLandPaymentOverdue = isPaymentOverdue(pd.next_date_of_payment, balance);
+    const ended = isEndedPlan(asset.status);
+    const isLandPaymentOverdue = !ended && isPaymentOverdue(pd.next_date_of_payment, balance);
     const monthsCovered = pd.month_subscription - pd.month_remaining;
     const monthlyPayment = pd.month_subscription > 0 ? landPrice / pd.month_subscription : null;
 
     return (
-      <Card key={asset._id} className={`overflow-hidden py-0 ${pd.is_suspended ? "border-red-400" : ""}`}>
+      <Card
+        key={asset._id}
+        className={`overflow-hidden py-0 ${pd.is_suspended ? "border-red-400" : ""} ${ended ? "opacity-70" : ""}`}
+      >
         <div className="flex flex-row! items-start justify-between gap-4 bg-gray-50 border-b p-4">
           <div>
             <h3 className="text-xl font-semibold">{asset.asset_name}</h3>
@@ -156,10 +168,11 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {pd.is_suspended && <Badge variant="destructive">Suspended</Badge>}
+            <PlanStatusBadge status={asset.status} />
             {!readOnly && <UserAssetActions userId={userId} asset={asset} email={userEmail} />}
           </div>
         </div>
+        <RelocationNote asset={asset} uniqueIdOf={uniqueIdOf} />
 
         <CardContent className="p-0">
           <div className="bg-white p-4 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
@@ -234,7 +247,7 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
                     <CalendarIcon className="h-4 w-4" /> Next Payment
                   </span>
                   <span className={`font-medium ${isLandPaymentOverdue ? "text-red-600" : ""}`}>
-                    {formatDateWord(pd.next_date_of_payment)}
+                    {ended ? "None — plan closed" : formatDateWord(pd.next_date_of_payment)}
                   </span>
                 </div>
                 {isLandPaymentOverdue && (
@@ -387,29 +400,20 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
               const pd = asset.payment_details!;
               const question = asset.asset_questions?.find((q) => q.unique_asset_id === pd.unique_asset_id);
               const paymentProgress = pd.asset_price > 0 ? Math.round((pd.amount_paid / pd.asset_price) * 100) : 0;
-              const isUrgent = isPaymentUrgent(pd.next_date_of_payment, pd.balance);
-              const isOverdue = isPaymentOverdue(pd.next_date_of_payment, pd.balance);
+              const ended = isEndedPlan(asset.status);
+              const isUrgent = !ended && isPaymentUrgent(pd.next_date_of_payment, pd.balance);
+              const isOverdue = !ended && isPaymentOverdue(pd.next_date_of_payment, pd.balance);
 
               return (
-                <Card key={asset._id} className={`py-0 ${pd.is_suspended ? "opacity-75 border-red-200" : ""}`}>
+                <Card
+                  key={asset._id}
+                  className={`py-0 ${pd.is_suspended ? "opacity-75 border-red-200" : ""} ${ended ? "opacity-70" : ""}`}
+                >
                   <CardContent className="p-4">
                     <div className="flex justify-between items-center mb-4">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-lg font-bold">{asset.asset_name}</h3>
-                        <Badge
-                          variant={pd.is_suspended ? "destructive" : "outline"}
-                          className={`${pd.is_suspended ? "bg-red-100 text-red-800" : ""}`}
-                        >
-                          {pd.is_suspended ? (
-                            <>
-                              <XCircle className="h-3 w-3 mr-1" /> Suspended
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle2 className="h-3 w-3 mr-1" /> Active
-                            </>
-                          )}
-                        </Badge>
+                        <PlanStatusBadge status={asset.status} showActive />
                         <Badge variant="outline">{pd.size}</Badge>
                         <Badge variant="outline" className="bg-blue-50 text-blue-700">
                           <Calendar className="h-3 w-3 mr-1" /> Started: {formatDateWord(pd.start_date)}
@@ -429,6 +433,8 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
                         {!readOnly && <UserAssetActions userId={userId} asset={asset} email={userEmail} />}
                       </div>
                     </div>
+
+                    <RelocationNote asset={asset} uniqueIdOf={uniqueIdOf} className="mb-4 rounded-md" />
 
                     <div className="mb-4 p-3 bg-gray-50 rounded-md">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
@@ -505,9 +511,10 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
                                 isOverdue ? "text-red-500" : isUrgent ? "text-amber-500" : "text-muted-foreground"
                               }`}
                             />
-                            {formatDateWord(pd.next_date_of_payment)}
+                            {ended ? "None — plan closed" : formatDateWord(pd.next_date_of_payment)}
                           </p>
                           <p
+                            hidden={ended}
                             className={`text-xs mt-1 ${
                               isOverdue
                                 ? "text-red-500 font-medium"
@@ -594,10 +601,12 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
             {otherAssets.map((asset) => {
               const pd = asset.payment_details!;
               return (
-                <Card key={asset._id}>
+                <Card key={asset._id} className={isEndedPlan(asset.status) ? "opacity-70" : ""}>
                   <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div>
-                      <h3 className="font-bold">{asset.asset_name || "Untitled"}</h3>
+                      <h3 className="flex items-center gap-2 font-bold">
+                        {asset.asset_name || "Untitled"} <PlanStatusBadge status={asset.status} />
+                      </h3>
                       <p className="text-sm text-muted-foreground">{pd.asset_type.replace(/_/g, " ")}</p>
                     </div>
                     <p className="text-sm">
@@ -613,4 +622,70 @@ export function UserAssetsList({ userId, userEmail, readOnly = false }: UserAsse
       )}
     </div>
   );
+}
+
+/** Closed (incl. moved by close-and-relocate) and cancelled plans take no more payments. */
+function isEndedPlan(status?: string) {
+  return status === "closed" || status === "cancelled";
+}
+
+const STATUS_BADGE: Record<string, { label: string; className: string }> = {
+  closed: { label: "Closed", className: "bg-slate-200 text-slate-800" },
+  cancelled: { label: "Cancelled", className: "bg-slate-200 text-slate-800" },
+  completed: { label: "Completed", className: "bg-green-100 text-green-800" },
+  suspended: { label: "Suspended", className: "bg-red-100 text-red-800" },
+  overdue: { label: "Overdue", className: "bg-amber-100 text-amber-800" },
+};
+
+/**
+ * The plan's own status. Until this existed only "Suspended" was ever shown, so a closed or
+ * relocated plan looked exactly like a live one. `showActive` keeps the flex card's "Active" chip.
+ */
+function PlanStatusBadge({ status, showActive = false }: { status?: string; showActive?: boolean }) {
+  const known = status ? STATUS_BADGE[status] : undefined;
+  if (known) {
+    return (
+      <Badge variant="outline" className={known.className}>
+        {status === "suspended" ? <XCircle className="h-3 w-3 mr-1" /> : null}
+        {known.label}
+      </Badge>
+    );
+  }
+  if (!showActive) return null;
+  return (
+    <Badge variant="outline">
+      <CheckCircle2 className="h-3 w-3 mr-1" /> Active
+    </Badge>
+  );
+}
+
+/** "Closed — moved to …" on the old plan of a close-and-relocate, "Moved from …" on the new one. */
+function RelocationNote({
+  asset,
+  uniqueIdOf,
+  className = "",
+}: {
+  asset: { status?: string; relocated_to_plan_id?: string | null; relocated_from_plan_id?: string | null; closed_at?: string | null; closure_reason?: string | null };
+  uniqueIdOf: (planId?: string | null) => string | null;
+  className?: string;
+}) {
+  if (asset.relocated_to_plan_id) {
+    const target = uniqueIdOf(asset.relocated_to_plan_id);
+    return (
+      <div className={`border-b bg-slate-100 px-4 py-2 text-sm text-slate-700 ${className}`}>
+        Closed{asset.closed_at ? ` on ${formatDateWord(asset.closed_at)}` : ""} and moved to{" "}
+        <span className="font-medium">{target ?? "a new plan"}</span>. Its money now sits on that plan.
+        {asset.closure_reason ? <span className="block text-xs text-slate-500">Reason: {asset.closure_reason}</span> : null}
+      </div>
+    );
+  }
+  if (asset.relocated_from_plan_id) {
+    const source = uniqueIdOf(asset.relocated_from_plan_id);
+    return (
+      <div className={`border-b bg-blue-50 px-4 py-2 text-sm text-blue-800 ${className}`}>
+        Moved from <span className="font-medium">{source ?? "an earlier plan"}</span> by close and relocate.
+      </div>
+    );
+  }
+  return null;
 }
