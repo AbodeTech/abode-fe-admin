@@ -13,12 +13,18 @@ const ReactQuill = dynamic(() => import("react-quill-new"), {
 });
 
 /**
- * Only what the learner app styles (features/shared/course-content in abode-fe-v2): paragraphs,
- * bold, italic, underline, bullet and numbered lists, links. Headings are left out on purpose —
- * the learner page has no heading styles, so they would read as plain text there.
+ * Only what the learner app styles (features/shared/course-content in abode-fe-v2): headings
+ * (two sizes), paragraphs, bold, italic, underline, bullet and numbered lists, links. Add a
+ * format here only together with its style there, or it reads as plain text to the learner.
  */
-const TOOLBAR = [["bold", "italic", "underline"], [{ list: "ordered" }, { list: "bullet" }], ["link"], ["clean"]];
-const FORMATS = ["bold", "italic", "underline", "list", "link"];
+const TOOLBAR = [
+  [{ header: [2, 3, false] }],
+  ["bold", "italic", "underline"],
+  [{ list: "ordered" }, { list: "bullet" }],
+  ["link"],
+  ["clean"],
+];
+const FORMATS = ["header", "bold", "italic", "underline", "list", "link"];
 
 /**
  * What Quill hands back, made fit to store. Quill 2's semantic HTML turns every space into
@@ -42,9 +48,13 @@ export function sanitiseRichText(html: string): string {
 export const RICH_TEXT_PREVIEW_CLASSES = cn(
   "text-sm leading-relaxed text-foreground/90",
   "[&_p]:mb-2 last:[&_p]:mb-0",
+  // A blank line the admin leaves is an empty paragraph; give it a line's height so it shows.
+  "[&_p:empty]:min-h-[1.5em]",
+  "[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-semibold first:[&_h2]:mt-0",
+  "[&_h3]:mt-3 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold first:[&_h3]:mt-0",
   "[&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4",
   "[&_strong]:font-semibold",
-  "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1",
+  "[&_ul]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-1",
 );
 
 export function RichTextEditor({
@@ -63,6 +73,7 @@ export function RichTextEditor({
       className={cn(
         "rounded-md [&_.ql-toolbar]:rounded-t-md [&_.ql-container]:rounded-b-md",
         "[&_.ql-editor]:min-h-[140px] [&_.ql-editor]:text-sm [&_.ql-container]:font-[inherit]",
+        "[&_.ql-editor_h2]:text-lg [&_.ql-editor_h2]:font-semibold [&_.ql-editor_h3]:text-base [&_.ql-editor_h3]:font-semibold",
         className,
       )}
     >

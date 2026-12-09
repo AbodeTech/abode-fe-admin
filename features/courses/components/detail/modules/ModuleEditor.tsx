@@ -20,10 +20,11 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertTriangle, FileText, GripVertical, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, Eye, FileText, GripVertical, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -128,7 +129,8 @@ function MediaBlockBody({ mediaAssetId, kind }: { mediaAssetId: string; kind: "i
       <img
         src={source}
         alt=""
-        className="h-40 w-full rounded-md border object-cover"
+        // Whole picture, never cropped: the learner sees it at full width too.
+        className="max-h-[520px] w-full rounded-md border bg-muted/30 object-contain"
         onError={() => setLoadFailed(true)}
       />
     );
@@ -440,6 +442,7 @@ export function ModuleEditor() {
   const queryClient = useQueryClient();
 
   const [addingKind, setAddingKind] = useState<BlockType | null>(null);
+  const [previewing, setPreviewing] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -500,12 +503,32 @@ export function ModuleEditor() {
 
   return (
     <div className="space-y-4">
-      <div className="min-w-0">
-        <h2 className="text-lg font-semibold wrap-break-word">{mod?.title ?? "Module"}</h2>
-        <p className="text-sm text-muted-foreground">
-          {moduleIndex >= 0 ? `Module ${moduleIndex + 1} of ${modules?.length}` : null}
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold wrap-break-word">{mod?.title ?? "Module"}</h2>
+          <p className="text-sm text-muted-foreground">
+            {moduleIndex >= 0 ? `Module ${moduleIndex + 1} of ${modules?.length}` : null}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          disabled={rows.length === 0}
+          onClick={() => setPreviewing(true)}
+        >
+          <Eye className="mr-1.5 h-3.5 w-3.5" />
+          Preview
+        </Button>
       </div>
+
+      <ModulePreviewDialog
+        open={previewing}
+        onOpenChange={setPreviewing}
+        title={mod?.title ?? "Module"}
+        blocks={rows}
+      />
 
       <div className="min-w-0 space-y-3">
         {rows.length === 0 && addingKind === null ? (
@@ -605,6 +628,59 @@ export function ModuleEditor() {
         </div>
       </div>
     </div>
+  );
+}
+
+/* -------------------- learner preview -------------------- */
+
+/**
+ * The module as a learner will read it: every block in order, no editing chrome. It shows the
+ * saved blocks, so it works on a draft course before anything is published.
+ */
+function ModulePreviewDialog({
+  open,
+  onOpenChange,
+  title,
+  blocks,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  blocks: ContentBlockRef[];
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>Preview: how learners will see this module.</DialogDescription>
+        </DialogHeader>
+        {open ? (
+          <div className="space-y-5">
+            {blocks.map((block) =>
+              block.type === "text" ? (
+                <div
+                  key={block.id}
+                  className={RICH_TEXT_PREVIEW_CLASSES}
+                  dangerouslySetInnerHTML={{ __html: sanitiseRichText(String(block.payload.html ?? "")) }}
+                />
+              ) : block.type === "quiz" ? (
+                <div key={block.id} className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                  The quiz appears here. Use &quot;Preview as learner&quot; on the course&apos;s Quiz tab to see its
+                  questions.
+                </div>
+              ) : (
+                <MediaBlockBody
+                  key={block.id}
+                  mediaAssetId={String(block.payload.media_asset_id)}
+                  kind={block.type as "image" | "video" | "file"}
+                />
+              ),
+            )}
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
 
