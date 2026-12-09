@@ -128,6 +128,11 @@ interface EventAllocatedTableProps {
   busyId?: string | null;
   /** Shown when there are no rows, e.g. when a search or filter matches nobody. */
   emptyMessage?: string;
+  /**
+   * manage_company_events: every row action (resend an invitation, register on behalf, change
+   * pickup, remove) changes the event. Without it the list is read-only and has no Action column.
+   */
+  canManage: boolean;
 }
 
 /** One ⋮ menu per row, offering only what fits the attendee's stage. */
@@ -197,11 +202,14 @@ export function EventAllocatedTable({
   onResendInvite,
   onMoveToNext,
   onEndHere,
-  selection,
   removingId,
   busyId,
   emptyMessage = "No one has been invited yet.",
+  canManage,
+  selection: selectionProp,
 }: EventAllocatedTableProps) {
+  // Choosing buyers only feeds the Move/End decisions, which change the event: read-only viewers don't get tick boxes.
+  const selection = canManage ? selectionProp : undefined;
   if (isLoading) {
     return (
       <Card className="min-w-0 border-none shadow-sm">
@@ -220,7 +228,8 @@ export function EventAllocatedTable({
   const selectable = safeRows.filter(awaitsDecision);
   const allOnPage = selectable.length > 0 && selectable.every((r) => selection?.selected.has(r.allocation_id));
   const someOnPage = selectable.some((r) => selection?.selected.has(r.allocation_id));
-  const colSpan = selection ? 9 : 8;
+  // 7 data columns, plus the tick-box and Action columns when shown.
+  const colSpan = 7 + (selection ? 1 : 0) + (canManage ? 1 : 0);
   const rowActions = (row: EventAllocation) => (
     <RowActions
       row={row}
@@ -255,6 +264,7 @@ export function EventAllocatedTable({
                   />
                 ) : null}
                 <AdminMobileField label="Invited on" value={formatDate(row.created_at)} />
+                {canManage && (
                 <div className="flex items-center justify-between border-t border-border pt-2">
                   {selection && awaitsDecision(row) ? (
                     <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -268,6 +278,7 @@ export function EventAllocatedTable({
                   ) : <span />}
                   {rowActions(row)}
                 </div>
+                )}
               </AdminMobileCard>
             ))
           )}
@@ -308,9 +319,11 @@ export function EventAllocatedTable({
                 <TableHead className="min-w-34 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Invited On
                 </TableHead>
+                {canManage && (
                 <TableHead className="min-w-28 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Action
                 </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -362,7 +375,9 @@ export function EventAllocatedTable({
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       {formatDate(row.created_at)}
                     </TableCell>
+                    {canManage && (
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4">{rowActions(row)}</TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

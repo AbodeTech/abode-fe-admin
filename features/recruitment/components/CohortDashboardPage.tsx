@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { format, subDays } from 'date-fns';
+import { format, startOfDay, subDays } from 'date-fns';
 import { GitCompareArrows, Percent, RefreshCw, UserCheck, Users } from 'lucide-react';
 
 import { useCohort, useCohortDashboard } from '../hooks/use-recruitment';
@@ -269,22 +269,27 @@ export function CohortDashboardPage({
   programmeId: string;
   cohortId: string;
 }) {
-  const [range, setRange] = useState<DateRange>(() => ({
-    from: subDays(new Date(), 29),
-    to: new Date(),
-    label: 'Last 30 days',
-  }));
+  const { data: cohort } = useCohort(cohortId);
+  const [selectedRange, setSelectedRange] = useState<DateRange | null>(null);
+  const range = useMemo<DateRange>(() => {
+    if (selectedRange) return selectedRange;
+    const today = startOfDay(new Date());
+    const opened = cohort?.registration_opens ?? cohort?.createdAt;
+    const closed = cohort?.registration_closes;
+    let from = opened ? startOfDay(new Date(opened)) : subDays(today, 29);
+    let to = closed ? startOfDay(new Date(closed)) : today;
+    if (to > today) to = today;
+    if (from > to) from = cohort?.createdAt ? startOfDay(new Date(cohort.createdAt)) : to;
+    if (from > to) from = to;
+    return { from, to, label: 'Cohort period' };
+  }, [cohort, selectedRange]);
   const [showComparison, setShowComparison] = useState(true);
 
   const from = useMemo(() => format(range.from, 'yyyy-MM-dd'), [range.from]);
   const to = useMemo(() => format(range.to, 'yyyy-MM-dd'), [range.to]);
 
   const { data, isLoading, error, refetch, isFetching } = useCohortDashboard(cohortId, from, to);
-  // The dashboard payload's `cohort` is minimal (id/label/registration_goal) —
-  // registration_closes and createdAt live on the full cohort record.
-  const { data: cohort } = useCohort(cohortId);
-
-  const handleRangeChange = useCallback((next: DateRange) => setRange(next), []);
+  const handleRangeChange = useCallback((next: DateRange) => setSelectedRange(next), []);
 
   const goal = data?.cohort.registration_goal ?? 0;
   const total = data?.totalAll ?? 0;
@@ -323,7 +328,7 @@ export function CohortDashboardPage({
             <RefreshCw size={13} className={isFetching ? 'animate-spin' : ''} />
             Refresh
           </button>
-          <CohortDateRangePicker value={range} onChange={handleRangeChange} />
+          <CohortDateRangePicker value={range} cohortPeriod={selectedRange ? undefined : range} onChange={handleRangeChange} />
         </div>
       </div>
 

@@ -7,6 +7,7 @@ import { Copy, Download, Loader2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useHasPermission } from "@/hooks/use-admin-permission";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -162,7 +163,11 @@ function EventDetailContent() {
   );
   const invitedStats = eventAnalytics?.summary;
   const landStats = eventAnalytics?.land;
-  const canDecide = Boolean(event && isAllocationEvent && registrationIsOver(event));
+  // Viewing an event and its subpages needs view_company_events; changing its
+  // status (and, on the server, allocating) needs manage_company_events.
+  const canManageEvents = useHasPermission("manage_company_events");
+  // Moving or ending non-registrants changes the event, so it needs manage_company_events too.
+  const canDecide = Boolean(canManageEvents && event && isAllocationEvent && registrationIsOver(event));
 
   // Everyone who matches the "Not registered" tab (all pages), offered once a page is ticked.
   const waitingForSize = allocSizeParam != null
@@ -557,6 +562,7 @@ function EventDetailContent() {
               </Badge>
             )}
           </div>
+          {canManageEvents && (
           <div className="flex items-center gap-2">
             {event.status !== "closed" && (
               <Button
@@ -597,6 +603,7 @@ function EventDetailContent() {
               </Button>
             )}
           </div>
+          )}
         </div>
         <p className="text-sm text-muted-foreground">
           {event.asset_name} · {new Date(event.date).toLocaleDateString()} at {event.time}
@@ -763,6 +770,7 @@ function EventDetailContent() {
               usedSize={usedSize}
               onSave={handleSave}
               isSaving={saveAllocations.isPending}
+              canManage={canManageEvents}
               saveBlockedReason={
                 event.status === "draft"
                   ? "Publish this event before inviting — invitations are emailed as soon as you save."
@@ -903,6 +911,7 @@ function EventDetailContent() {
               onRegister={(row) => openAllocatedAction(row, 'register')}
               onChangePickup={(row) => openAllocatedAction(row, 'pickup')}
               onResendInvite={handleResendInvite}
+              canManage={canManageEvents}
               emptyMessage={
                 allocSearchParam || allocView !== "all" || allocSizeParam != null
                   ? "No one matches these filters."
@@ -969,7 +978,7 @@ function EventDetailContent() {
               onPickupChange={(value) => updateParams({ reg_pickup: value || null, reg_page: 1 })}
             />
 
-            <EventRegistrationsTable rows={registrationsData?.items} isLoading={registrationsLoading} onChangePickup={openRegistrationAction} />
+            <EventRegistrationsTable rows={registrationsData?.items} isLoading={registrationsLoading} onChangePickup={canManageEvents ? openRegistrationAction : undefined} />
 
             <Pagination
               count={registrationsData?.meta.total ?? 0}
@@ -1003,7 +1012,7 @@ function EventDetailContent() {
         onConfirm={handleClose}
         destructive
       />
-      <ConfirmationSheetPanel open={sheetOpen} onOpenChange={setSheetOpen} eventId={eventId} pickupLocations={event.pickup_locations} />
+      <ConfirmationSheetPanel open={sheetOpen} onOpenChange={setSheetOpen} eventId={eventId} pickupLocations={event.pickup_locations} canManage={canManageEvents} />
       {attendeeAction && (
         <AttendeeActionDialog
           open
