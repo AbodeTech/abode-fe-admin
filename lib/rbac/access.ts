@@ -3,10 +3,9 @@ import type { AdminPermission } from './permissions';
 /* ============================================================
  * Access rules — the one vocabulary for "may this person see this".
  *
- * A rule is DATA, never a role name. Nothing here (or anywhere that reads a
- * rule) may branch on `role.name === 'sales_team_lead'`: a role is a database
- * row of permission keys, so a new role needs no code as long as the keys it
- * holds already exist. New feature = one new key and one registry entry.
+ * Rules are permission data by default. A small number of explicitly
+ * role-restricted pages may also name allowed roles; permission checks remain
+ * required for those pages, and the server remains authoritative.
  *
  * Pure functions, no React: the sidebar, the route guard, the landing lookup
  * and the verification script all evaluate the same rule the same way.
@@ -26,15 +25,17 @@ export type AccessRule =
   /** Super admins only (a page that checks `is_super_admin`, not a key). */
   | { superAdminOnly: true }
   /** Held if the person has ANY of these keys, or the record. */
-  | { any: readonly AdminPermission[]; record?: AccessRecord }
+  | { any: readonly AdminPermission[]; record?: AccessRecord; roleNames?: readonly string[] }
   /** Held only if the person has ALL of these keys, or the record. */
-  | { all: readonly AdminPermission[]; record?: AccessRecord };
+  | { all: readonly AdminPermission[]; record?: AccessRecord; roleNames?: readonly string[] };
 
 /** Everything a rule is evaluated against. Built from the session by `subjectFromAdmin`. */
 export interface AccessSubject {
   isSuperAdmin: boolean;
   /** The union the server resolved: roles plus the person's extras. */
   permissions: ReadonlySet<string>;
+  /** Normalized names of primary and additional roles, when supplied. */
+  roleNames?: ReadonlySet<string>;
   /** Which records the person holds. A record not yet known is `undefined`. */
   records: Partial<Record<AccessRecord, boolean>>;
 }
@@ -74,9 +75,13 @@ export function canAccess(subject: AccessSubject, rule: AccessRule): boolean {
     'any' in rule
       ? hasAnyPermission(subject, rule.any)
       : hasAllPermissions(subject, rule.all);
-  if (byKey) return true;
+  const byRole =
+    !('roleNames' in rule) ||
+    !rule.roleNames ||
+    rule.roleNames.some((name) => subject.roleNames?.has(name.trim().toLowerCase()) ?? false);
+  if (byKey && byRole) return true;
 
-  return rule.record ? subject.records[rule.record] === true : false;
+  return byRole && rule.record ? subject.records[rule.record] === true : false;
 }
 
 /**

@@ -56,15 +56,19 @@ const presets: { label: string; getRange: () => { from: Date; to: Date } }[] = [
 
 interface CohortDateRangePickerProps {
   value: DateRange;
+  cohortPeriod?: DateRange;
   onChange: (range: DateRange) => void;
 }
 
-export function CohortDateRangePicker({ value, onChange }: CohortDateRangePickerProps) {
+export function CohortDateRangePicker({ value, cohortPeriod, onChange }: CohortDateRangePickerProps) {
   const [open, setOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const quickRanges = cohortPeriod
+    ? [{ label: 'Cohort period', getRange: () => ({ from: cohortPeriod.from, to: cohortPeriod.to }) }, ...presets]
+    : presets;
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -111,7 +115,7 @@ export function CohortDateRangePicker({ value, onChange }: CohortDateRangePicker
           <div className="mb-1 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400">
             Quick ranges
           </div>
-          {presets.map((preset) => (
+          {quickRanges.map((preset) => (
             <button
               key={preset.label}
               type="button"

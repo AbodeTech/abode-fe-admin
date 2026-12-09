@@ -155,6 +155,7 @@ export const PAGE_REGISTRY: readonly PageEntry[] = [
   /* ---------- Security ---------- */
   // Admin Logs still reads GraphQL (v1); the v2 endpoint is GET /admin/audit-logs.
   { id: 'admin-logs', route: '/security/adminlogs', label: 'Admin Logs', group: 'Security', access: { any: ['view_audit_logs'] } },
+  { id: 'monitoring', route: '/monitoring', label: 'Monitoring', group: 'Security', access: { any: ['view_monitoring'], roleNames: ['developer', 'founder'] } },
   { id: 'roles', route: '/security/roles', label: 'Roles and Permissions', group: 'Security', access: { any: ['view_admin'] } },
 ];
 

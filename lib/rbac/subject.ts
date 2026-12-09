@@ -25,6 +25,11 @@ export function subjectFromAdmin(
   return {
     isSuperAdmin: roles.some((role) => role?.is_super_admin === true),
     permissions: new Set(admin.permissions ?? []),
+    roleNames: new Set(
+      roles
+        .map((role) => role?.name?.trim().toLowerCase())
+        .filter((name): name is string => Boolean(name)),
+    ),
     records,
   };
 }

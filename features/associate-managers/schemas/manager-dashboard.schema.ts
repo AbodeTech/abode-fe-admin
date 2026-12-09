@@ -122,6 +122,11 @@ const ContributorAmountSchema = z.object({ ...ContributorBaseSchema, amount: z.n
 export type ContributorCount = z.infer<typeof ContributorCountSchema>;
 export type ContributorAmount = z.infer<typeof ContributorAmountSchema>;
 
+// The API returns null when a manager has not been assigned a target yet.
+// Dashboard calculations and progress indicators use 0 to represent that
+// unset target, so normalize it at the response boundary.
+const targetValueSchema = z.number().nullable().transform((value) => value ?? 0);
+
 export const ManagerDashboardSchema = z.object({
   period: z.object({
     period_type: z.string(),
@@ -131,16 +136,14 @@ export const ManagerDashboardSchema = z.object({
     end: z.string(),
   }),
 
-  // A target nobody has set arrives as `null` (verified against staging, 24 Nov 2026), not 0. Callers
-  // treat null and 0 alike as "no target set" and never print either as a figure.
   target: z.object({
-    recruited_target: z.number().nullable(),
+    recruited_target: targetValueSchema,
     recruited_so_far: z.number(),
-    selling_target: z.number().nullable(),
+    selling_target: targetValueSchema,
     selling_so_far: z.number(),
-    revenue_target: z.number().nullable(),
+    revenue_target: targetValueSchema,
     revenue_so_far: z.number(),
-    performance_score_target: z.number().nullable(),
+    performance_score_target: targetValueSchema,
     performance_score_so_far: z.number(),
   }),
 
@@ -167,7 +170,7 @@ export const ManagerDashboardSchema = z.object({
 
   sales_and_revenue: z.object({
     selling_pros: z.number(),
-    selling_pros_target: z.number().nullable(),
+    selling_pros_target: targetValueSchema,
     total_revenue: z.number(),
     initial_sales_revenue: z.number(),
     recurring_revenue: z.number(),
@@ -203,8 +206,8 @@ export const ManagerDashboardSchema = z.object({
     selling_component: z.number(),
     revenue_component: z.number(),
     recruitment_component: z.number(),
-    /** The MANUAL peer-rating target — same 0-100 range, different meaning. Null until someone sets one. */
-    target: z.number().nullable(),
+    /** The MANUAL peer-rating target — same 0-100 range, different meaning. */
+    target: targetValueSchema,
     actual: z.number(),
     /**
      * 0 means NOBODY HAS RATED. Never render that as a real score of zero —
