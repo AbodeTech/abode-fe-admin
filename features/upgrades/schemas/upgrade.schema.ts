@@ -98,13 +98,11 @@ export function personId(ref: PersonRef | null | undefined): string | null {
 /**
  * Null when the ref is a bare id — the UI shows an em-dash for that.
  *
- * Order is **lastName firstName**, the platform convention for every full-name
- * display (see the standardisation on `fix/name-display-order`). Not
- * firstName-first, even though most of this repo's older code reads that way.
+ * Names use **firstName lastName**, matching the user-facing name order.
  */
 export function personName(ref: PersonRef | null | undefined): string | null {
   if (!ref || typeof ref === 'string') return null;
-  const full = [ref.lastName, ref.firstName].filter(Boolean).join(' ').trim();
+  const full = [ref.firstName, ref.lastName].filter(Boolean).join(' ').trim();
   return full || ref.userName || ref.email || null;
 }
 

@@ -58,6 +58,12 @@ export interface UserAsset {
   _id: string;
   updated_at?: string;
   status?: string;
+  /** Set on a plan closed by "close and relocate": the plan its money moved to. */
+  relocated_to_plan_id?: string | null;
+  /** Set on the plan a relocation created: the plan it came from. */
+  relocated_from_plan_id?: string | null;
+  closed_at?: string | null;
+  closure_reason?: string | null;
   commission_config_version?: number | null;
   commission_recipients?: UserAssetCommissionRecipient[];
   asset_name: string;

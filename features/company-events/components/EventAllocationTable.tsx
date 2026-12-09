@@ -76,6 +76,8 @@ interface EventAllocationTableProps {
    * the list, the capacity and who is eligible stay visible; selecting and inviting go.
    */
   canManage: boolean;
+  /** Why invites can't be sent right now (e.g. the event is still a draft). Blocks Save when set. */
+  saveBlockedReason?: string | null;
 }
 
 export function EventAllocationTable({
@@ -90,6 +92,7 @@ export function EventAllocationTable({
   sizeUnit,
   usedSize,
   onSave,
+  saveBlockedReason,
   isSaving,
   canManage,
 }: EventAllocationTableProps) {
@@ -160,7 +163,12 @@ export function EventAllocationTable({
             {canManage && (
             <Button
               onClick={onSave}
-              disabled={isSaving || selected.size === 0 || (capacity != null && grandTotal > capacity)}
+              disabled={
+                isSaving ||
+                selected.size === 0 ||
+                (capacity != null && grandTotal > capacity) ||
+                Boolean(saveBlockedReason)
+              }
               className="w-full shrink-0 sm:w-auto"
             >
               {isSaving ? (
@@ -174,6 +182,7 @@ export function EventAllocationTable({
             </Button>
             )}
           </div>
+          {canManage && saveBlockedReason && <p className="mt-2 text-xs text-amber-600">{saveBlockedReason}</p>}
           {selected.size > 0 && <p className="mt-2 text-xs text-muted-foreground">Inviting reserves the size of these plans for this event and emails an invitation to each customer and their realtor.</p>}
         </div>
 

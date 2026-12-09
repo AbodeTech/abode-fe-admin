@@ -26,7 +26,14 @@ import {
   ConfirmationSheetPanel,
   EventAllocationFilters,
   InvitedClientsFilters,
-  type InvitedAttendanceFilter,
+  invitedFilterToQuery,
+  parseInvitedFilter,
+  NonRegistrantBanner,
+  NonRegistrantDecisionDialog,
+  DecisionSelectionBar,
+  registrationIsOver,
+  type DecisionTarget,
+  type NonRegistrantOutcome,
   EventAllocationTable,
   EventMetricsPanel,
   EventRegistrationFilters,
@@ -44,8 +51,10 @@ import {
   useSaveEventAllocations,
   useResendEventInvite,
   useUpdateEventStatus,
+  useSetRegistrationPaused,
   type EligibilityTier,
   type EventAllocation,
+  awaitsDecision,
   type EventEligibleClient,
   type EventRegistrationRow,
   type RegistrationCategory,
@@ -109,8 +118,25 @@ function EventDetailContent() {
   const showCancelledAllocations = searchParams.get("alloc_history") === "1";
   const allocPage = Number(searchParams.get("alloc_page")) || 1;
   const allocSearchParam = searchParams.get("alloc_search") || "";
-  const allocStatusParam = (searchParams.get("alloc_status") as InvitedAttendanceFilter | null) ?? null;
+  const allocView = parseInvitedFilter(searchParams.get("alloc_status"));
+  const allocSizeParam = searchParams.get("alloc_size") ? Number(searchParams.get("alloc_size")) : null;
   const [allocSearchTerm, setAllocSearchTerm] = useState(allocSearchParam);
+  // Invited buyers ticked for a move / end decision: allocation id -> size reserved.
+  // Tied to the filters it was made under: a changed filter changes who "selected" means.
+  const decisionKey = `${searchParams.get("alloc_status") ?? ""}|${searchParams.get("alloc_size") ?? ""}|${allocSearchParam}`;
+  const [decisionSel, setDecisionSel] = useState<{ key: string; picks: Map<string, number>; all: boolean }>({
+    key: decisionKey,
+    picks: new Map(),
+    all: false,
+  });
+  const decisionPicks = decisionSel.key === decisionKey ? decisionSel.picks : new Map<string, number>();
+  const decisionAllMatching = decisionSel.key === decisionKey && decisionSel.all;
+  const setDecisionPicks = (update: (prev: Map<string, number>) => Map<string, number>) =>
+    setDecisionSel({ key: decisionKey, picks: update(decisionPicks), all: false });
+  const setDecisionAllMatching = (all: boolean) =>
+    setDecisionSel({ key: decisionKey, picks: decisionPicks, all });
+  const clearDecisionSelection = () => setDecisionSel({ key: decisionKey, picks: new Map(), all: false });
+  const [decision, setDecision] = useState<{ outcome: NonRegistrantOutcome; target: DecisionTarget } | null>(null);
 
   const {
     data: allocatedData,
@@ -120,7 +146,8 @@ function EventDetailContent() {
     limit: DEFAULT_EVENT_ALLOCATIONS_LIMIT,
     include_removed: showCancelledAllocations,
     search: allocSearchParam || undefined,
-    status: allocStatusParam && allocStatusParam !== "all" ? allocStatusParam : undefined,
+    ...invitedFilterToQuery(allocView),
+    size: allocSizeParam ?? undefined,
   });
 
   // The real backend keeps a cancelled allocation's row around as history
@@ -135,6 +162,44 @@ function EventDetailContent() {
     isAllocationEvent ? eventId : undefined
   );
   const invitedStats = eventAnalytics?.summary;
+  const landStats = eventAnalytics?.land;
+  // Viewing an event and its subpages needs view_company_events; changing its
+  // status (and, on the server, allocating) needs manage_company_events.
+  const canManageEvents = useHasPermission("manage_company_events");
+  // Moving or ending non-registrants changes the event, so it needs manage_company_events too.
+  const canDecide = Boolean(canManageEvents && event && isAllocationEvent && registrationIsOver(event));
+
+  // Everyone who matches the "Not registered" tab (all pages), offered once a page is ticked.
+  const waitingForSize = allocSizeParam != null
+    ? eventAnalytics?.by_size?.find((r) => r.size === allocSizeParam)
+    : null;
+  const allMatchingWaiting =
+    allocView === "not_registered" && !allocSearchParam && allocatedData
+      ? {
+          count: allocatedData.meta.total ?? 0,
+          size: waitingForSize ? waitingForSize.not_registered_size : landStats?.not_registered.size ?? 0,
+        }
+      : null;
+  const pickedSize = Array.from(decisionPicks.values()).reduce((t, n) => t + n, 0);
+  const selectionCount = decisionAllMatching && allMatchingWaiting ? allMatchingWaiting.count : decisionPicks.size;
+  const selectionSize = decisionAllMatching && allMatchingWaiting ? allMatchingWaiting.size : pickedSize;
+
+  const openDecision = (outcome: NonRegistrantOutcome, target: DecisionTarget) => setDecision({ outcome, target });
+  const decideSelection = (outcome: NonRegistrantOutcome) => {
+    if (decisionAllMatching && allMatchingWaiting) {
+      openDecision(outcome, { kind: "all", count: allMatchingWaiting.count, size: allMatchingWaiting.size, plotSize: allocSizeParam ?? undefined });
+    } else {
+      openDecision(outcome, { kind: "selected", allocationIds: Array.from(decisionPicks.keys()), count: decisionPicks.size, size: pickedSize });
+    }
+  };
+  const decideRow = (outcome: NonRegistrantOutcome) => (row: EventAllocation) =>
+    openDecision(outcome, { kind: "selected", allocationIds: [row.allocation_id], count: 1, size: row.size_reserved });
+  const decideAll = (outcome: NonRegistrantOutcome, plotSize?: number) => {
+    const scoped = plotSize != null ? eventAnalytics?.by_size?.find((r) => r.size === plotSize) : null;
+    const count = scoped ? scoped.not_registered : landStats?.not_registered.count ?? 0;
+    const size = scoped ? scoped.not_registered_size : landStats?.not_registered.size ?? 0;
+    openDecision(outcome, { kind: "all", count, size, plotSize });
+  };
 
   const registrationFilters = {
     page: regPage,
@@ -159,9 +224,7 @@ function EventDetailContent() {
   const exportAllocations = useEventAllocationsExport();
   const exportRegistrations = useEventRegistrationsExport();
   const updateEventStatus = useUpdateEventStatus();
-  // Viewing an event and its subpages needs view_company_events; changing its
-  // status (and, on the server, allocating) needs manage_company_events.
-  const canManageEvents = useHasPermission("manage_company_events");
+  const setRegistrationPaused = useSetRegistrationPaused();
 
   const view = (searchParams.get("view") as "allocation" | "analytics" | "registrations" | null) ?? "allocation";
 
@@ -348,10 +411,15 @@ function EventDetailContent() {
             phone: row.phone ?? "",
             status: row.status,
             land_status: row.allocation_status ?? 'allocated',
+            decision: row.outcome === 'moved_to_next' ? 'moved to next allocation' : row.outcome === 'ended' ? 'ended here' : '',
+            decision_reason: row.outcome_reason ?? '',
+            dev_levy: row.dev_levy ? (row.dev_levy.state === 'paid' ? 'fully paid' : row.dev_levy.state === 'none' ? 'not started' : `${row.dev_levy.paid_pct}% paid`) : '',
             category: row.category ?? "",
             pickup_location: row.pickup_location ?? "",
             size_reserved: row.size_reserved,
             eligibility_tier: row.eligibility_tier,
+            representative_name: row.representative?.name ?? "",
+            representative_email: row.representative?.email ?? "",
             invited_on: row.created_at,
             checked_in_at: row.checked_in_at ?? '',
             confirmed_at: row.confirmed_at ?? '',
@@ -380,10 +448,17 @@ function EventDetailContent() {
               name: row.name,
               email: row.email,
               phone: row.phone,
+              referred_by: row.referrer?.name ?? "",
+              referrer_email: row.referrer?.email ?? "",
+              referrer_phone: row.referrer?.phone ?? "",
               category: row.category,
               attending_as: row.getting_land ? 'Getting land' : 'Visitor',
+              size: row.size_reserved ?? "",
+              size_unit: row.size_reserved != null ? row.size_unit ?? event?.size_unit ?? "sqm" : "",
               status: row.status ?? '',
               pickup_location: row.pickup_location ?? "",
+              representative_name: row.representative?.name ?? "",
+              representative_email: row.representative?.email ?? "",
               checked_in_at: row.checked_in_at ?? '',
               confirmed_at: row.confirmed_at ?? '',
               submitted_at: row.submitted_at ?? "",
@@ -416,6 +491,19 @@ function EventDetailContent() {
       {
         onSuccess: () => toast.success("Event reopened"),
         onError: (error) => toast.error(error.message || "Failed to reopen event"),
+      }
+    );
+  };
+
+  const handleTogglePause = (paused: boolean) => {
+    if (!eventId) return;
+    setRegistrationPaused.mutate(
+      { eventId, paused },
+      {
+        onSuccess: () =>
+          toast.success(paused ? "Registration paused" : "Registration resumed"),
+        onError: (error) =>
+          toast.error(error.message || (paused ? "Failed to pause registration" : "Failed to resume registration")),
       }
     );
   };
@@ -468,9 +556,30 @@ function EventDetailContent() {
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{event.title}</h1>
             <Badge variant="secondary">{event.type === "allocation" ? "Allocation" : "Site Inspection"}</Badge>
             <Badge variant="outline">{event.status}</Badge>
+            {event.registration_paused && event.status !== "closed" && (
+              <Badge className="border-amber-200 bg-amber-50 text-amber-700" variant="outline">
+                Registration paused
+              </Badge>
+            )}
           </div>
           {canManageEvents && (
           <div className="flex items-center gap-2">
+            {event.status !== "closed" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleTogglePause(!event.registration_paused)}
+                disabled={setRegistrationPaused.isPending}
+                title={
+                  event.registration_paused
+                    ? "Let people register again"
+                    : "Stop new sign-ups: they see \"Registration is currently closed due to capacity reached\""
+                }
+              >
+                {setRegistrationPaused.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                {event.registration_paused ? "Resume registration" : "Pause registration"}
+              </Button>
+            )}
             {event.status === "draft" && (
               <Button size="sm" onClick={handlePublish} disabled={updateEventStatus.isPending}>
                 {updateEventStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -526,6 +635,12 @@ function EventDetailContent() {
           )}
           {event.status === 'closed' && (
             <p className="mt-3 text-sm text-muted-foreground">Public registration is closed for this event.</p>
+          )}
+          {event.status !== 'closed' && event.registration_paused && (
+            <p className="mt-3 text-sm text-amber-600">
+              Registration is paused. Visitors and invited buyers see &ldquo;Registration is currently closed due to
+              capacity reached&rdquo;. You can still register people on their behalf.
+            </p>
           )}
           {event.status === 'published' && event.open_registration !== false && registrationLink && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -656,6 +771,13 @@ function EventDetailContent() {
               onSave={handleSave}
               isSaving={saveAllocations.isPending}
               canManage={canManageEvents}
+              saveBlockedReason={
+                event.status === "draft"
+                  ? "Publish this event before inviting — invitations are emailed as soon as you save."
+                  : event.status === "closed"
+                    ? "This event is closed. Reopen it to invite more clients."
+                    : null
+              }
             />
 
             <Pagination count={eligibleData?.meta.total ?? 0} currentIdx={page} limit={DEFAULT_EVENT_ELIGIBLE_LIMIT} />
@@ -663,12 +785,15 @@ function EventDetailContent() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold">Invited clients</h2>
-                <p className="text-sm text-muted-foreground">Clients saved into this event&apos;s batch and invited. Attendance shows how far each has got: invited, registered, checked in, confirmed. Remove frees their reserved size.</p>
+                <p className="text-sm text-muted-foreground">Clients saved into this event&apos;s batch and invited. Attendance shows how far each has got: invited, registered, checked in, confirmed. Once registration is over, anyone who didn&apos;t register is moved to the next allocation or ended here. Remove frees their reserved size.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {[
                     { label: "Invited", value: invitedStats?.invited },
                     { label: "Registered", value: invitedStats?.invited_registered },
                     { label: "Checked in", value: invitedStats?.invited_checked_in },
+                    { label: "Not registered", value: landStats?.not_registered.count ?? invitedStats?.invited_not_registered },
+                    ...(landStats?.moved_to_next.count ? [{ label: "Moved to next", value: landStats.moved_to_next.count }] : []),
+                    ...(landStats?.ended.count ? [{ label: "Ended here", value: landStats.ended.count }] : []),
                   ].map((stat) => (
                     <div key={stat.label} className="min-w-24 rounded-lg border bg-muted/30 px-3 py-2">
                       <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -687,14 +812,41 @@ function EventDetailContent() {
               </Button>
             </div>
 
+            {canDecide && landStats && (
+              <NonRegistrantBanner
+                waiting={landStats.not_registered}
+                bySize={eventAnalytics?.by_size ?? []}
+                sizeUnit={event.size_unit || "sqm"}
+                activeSize={allocSizeParam}
+                onSizeChange={(size) =>
+                  updateParams({ alloc_size: size, alloc_status: size != null ? "not_registered" : allocView === "all" ? null : allocView, alloc_page: null })
+                }
+                onDecideAll={decideAll}
+              />
+            )}
+
             <InvitedClientsFilters
               search={allocSearchTerm}
-              attendance={allocStatusParam ?? "all"}
+              attendance={allocView}
               onSearchChange={setAllocSearchTerm}
               onAttendanceChange={(value) =>
                 updateParams({ alloc_status: value === "all" ? null : value, alloc_page: null })
               }
+              counts={{
+                not_registered: landStats?.not_registered.count,
+                moved_to_next: landStats?.moved_to_next.count || undefined,
+                ended: landStats?.ended.count || undefined,
+              }}
             />
+
+            {allocSizeParam != null && (
+              <div className="flex w-fit items-center gap-2 rounded-full border bg-white px-3 py-1 text-sm">
+                Plot size: {allocSizeParam.toLocaleString("en-NG")} {event.size_unit || "sqm"}
+                <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => updateParams({ alloc_size: null, alloc_page: null })}>
+                  Clear
+                </button>
+              </div>
+            )}
 
             <div className="flex w-fit items-center gap-2">
               <Checkbox
@@ -708,8 +860,51 @@ function EventDetailContent() {
               </Label>
             </div>
 
+            {canDecide && (
+              <DecisionSelectionBar
+                count={selectionCount}
+                size={selectionSize}
+                sizeUnit={event.size_unit || "sqm"}
+                allMatching={allMatchingWaiting}
+                allMatchingSelected={decisionAllMatching}
+                onSelectAllMatching={() => setDecisionAllMatching(true)}
+                onMove={() => decideSelection("moved_to_next")}
+                onEnd={() => decideSelection("ended")}
+                onClear={clearDecisionSelection}
+              />
+            )}
+
             <EventAllocatedTable
               rows={visibleAllocatedRows}
+              onMoveToNext={canDecide ? decideRow("moved_to_next") : undefined}
+              onEndHere={canDecide ? decideRow("ended") : undefined}
+              selection={
+                canDecide
+                  ? {
+                      selected: decisionAllMatching
+                        ? new Set((visibleAllocatedRows ?? []).map((r) => r.allocation_id))
+                        : new Set(decisionPicks.keys()),
+                      onToggle: (row) => {
+                        setDecisionPicks((prev) => {
+                          const next = new Map(prev);
+                          if (next.has(row.allocation_id)) next.delete(row.allocation_id);
+                          else next.set(row.allocation_id, row.size_reserved);
+                          return next;
+                        });
+                      },
+                      onToggleAll: (checked) => {
+                        setDecisionPicks((prev) => {
+                          const next = new Map(prev);
+                          for (const row of (visibleAllocatedRows ?? []).filter(awaitsDecision)) {
+                            if (checked) next.set(row.allocation_id, row.size_reserved);
+                            else next.delete(row.allocation_id);
+                          }
+                          return next;
+                        });
+                      },
+                    }
+                  : undefined
+              }
               isLoading={allocatedLoading}
               sizeUnit={event.size_unit}
               onRemove={handleRemove}
@@ -718,7 +913,7 @@ function EventDetailContent() {
               onResendInvite={handleResendInvite}
               canManage={canManageEvents}
               emptyMessage={
-                allocSearchParam || (allocStatusParam && allocStatusParam !== "all")
+                allocSearchParam || allocView !== "all" || allocSizeParam != null
                   ? "No one matches these filters."
                   : undefined
               }
@@ -736,6 +931,17 @@ function EventDetailContent() {
               limit={DEFAULT_EVENT_ALLOCATIONS_LIMIT}
               pageParam="alloc_page"
             />
+
+            {eventId && (
+              <NonRegistrantDecisionDialog
+                eventId={eventId}
+                outcome={decision?.outcome ?? null}
+                target={decision?.target ?? null}
+                sizeUnit={event.size_unit || "sqm"}
+                onOpenChange={(open) => !open && setDecision(null)}
+                onDone={clearDecisionSelection}
+              />
+            )}
           </TabsContent>
 
           <TabsContent value="registrations" className="space-y-6 pt-4">

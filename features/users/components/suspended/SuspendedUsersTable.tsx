@@ -85,7 +85,7 @@ export function SuspendedUsersTable({ users }: SuspendedUsersTableProps) {
             key={user._id}
             title={
               <Link href={`/users/${user._id}`} className="text-primary hover:underline">
-                {user.lastName} {user.firstName}
+                {[user.firstName, user.lastName].filter(Boolean).join(" ")}
               </Link>
             }
             subtitle={user.email}
@@ -148,7 +148,7 @@ export function SuspendedUsersTable({ users }: SuspendedUsersTableProps) {
                 >
                   <TableCell className="!py-3.5">
                     <Link href={`/users/${user._id}`} className="hover:underline">
-                      {user.lastName} {user.firstName}
+                      {[user.firstName, user.lastName].filter(Boolean).join(" ")}
                     </Link>
                   </TableCell>
                   <TableCell className="!py-3.5 max-w-[200px] whitespace-normal wrap-break-word">{user.email}</TableCell>

@@ -27,12 +27,30 @@ const CATEGORY_LABELS: Record<RegistrationCategory, string> = {
   client: "Client",
 };
 
+const formatNumber = (value: number) => new Intl.NumberFormat("en-NG").format(value);
+
+/** Land reserved for this person; visitors have none. */
+const formatSize = (row: EventRegistrationRow) =>
+  row.size_reserved != null ? `${formatNumber(row.size_reserved)} ${row.size_unit || "sqm"}` : "—";
+
 const formatDateTime = (value?: string | null) => {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString();
 };
+
+/** The Abode referrer of the registrant, with their contact underneath. */
+function ReferrerCell({ row }: { row: EventRegistrationRow }) {
+  if (!row.referrer) return <span className="text-muted-foreground">—</span>;
+  const contact = [row.referrer.email, row.referrer.phone].filter(Boolean).join(" · ");
+  return (
+    <span className="block">
+      <span className="block font-medium">{row.referrer.name || "—"}</span>
+      {contact ? <span className="block text-xs text-muted-foreground">{contact}</span> : null}
+    </span>
+  );
+}
 
 interface EventRegistrationsTableProps {
   rows?: EventRegistrationRow[] | null;
@@ -65,10 +83,18 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
           ) : (
             safeRows.map((row) => (
               <AdminMobileCard key={row.registration_id} title={row.name} subtitle={row.email}>
+                <AdminMobileField label="Referred by" value={<ReferrerCell row={row} />} />
                 <AdminMobileField label="Category" value={<Badge variant="secondary">{CATEGORY_LABELS[row.category]}</Badge>} />
                 <AdminMobileField label="Attending as" value={row.getting_land ? 'Getting land' : 'Visitor'} />
+                <AdminMobileField label="Size" value={formatSize(row)} />
                 <AdminMobileField label="Status" value={row.status ?? 'Registered'} />
                 <AdminMobileField label="Pickup" value={row.pickup_location ?? "—"} />
+                {row.representative ? (
+                  <AdminMobileField
+                    label="Representative"
+                    value={`${row.representative.name} · ${row.representative.email}`}
+                  />
+                ) : null}
                 <AdminMobileField label="Submitted" value={formatDateTime(row.submitted_at)} />
                 {onChangePickup && row.status !== 'cancelled' && <Button variant="outline" size="sm" onClick={() => onChangePickup(row)}>Change pickup</Button>}
               </AdminMobileCard>
@@ -86,10 +112,14 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                 <TableHead className="min-w-52 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Contact
                 </TableHead>
+                <TableHead className="min-w-44 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Referred by
+                </TableHead>
                 <TableHead className="min-w-28 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Category
                 </TableHead>
                 <TableHead className="min-w-28 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Attending as</TableHead>
+                <TableHead className="min-w-24 whitespace-nowrap px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Size</TableHead>
                 <TableHead className="min-w-28 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Status</TableHead>
                 <TableHead className="min-w-40 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Pickup
@@ -103,7 +133,7 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
             <TableBody>
               {safeRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="whitespace-normal px-4 py-12 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={10}className="whitespace-normal px-4 py-12 text-center text-sm text-muted-foreground">
                     No one has registered yet.
                   </TableCell>
                 </TableRow>
@@ -116,11 +146,20 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       <span className="block">{row.email}</span>
                       <span className="block text-muted-foreground">{row.phone || "—"}</span>
+                      {row.representative ? (
+                        <span className="mt-1.5 block text-xs text-amber-700">
+                          Representative: {row.representative.name} · {row.representative.email}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
+                      <ReferrerCell row={row} />
                     </TableCell>
                     <TableCell className="align-top whitespace-nowrap px-4 py-4">
                       <Badge variant="secondary">{CATEGORY_LABELS[row.category]}</Badge>
                     </TableCell>
                     <TableCell className="align-top px-4 py-4">{row.getting_land ? 'Getting land' : 'Visitor'}</TableCell>
+                    <TableCell className="align-top whitespace-nowrap px-4 py-4 tabular-nums">{formatSize(row)}</TableCell>
                     <TableCell className="align-top px-4 py-4">{row.status ?? 'Registered'}</TableCell>
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       {row.pickup_location ?? "—"}

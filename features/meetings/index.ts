@@ -16,6 +16,7 @@ export {
   useMeeting,
   useMeetingSeries,
   useMeetingVerifications,
+  useMeetingAttendanceExport,
   useIsMeetingLive,
   useCreateMeeting,
   useUpdateMeeting,
