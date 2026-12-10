@@ -15,18 +15,30 @@ export interface EventAllocationsExportResult {
   truncated: boolean;
 }
 
+/** The Invited clients filters on screen, so the export holds the same people as the table. */
+export interface EventAllocationsExportFilters {
+  search?: string;
+  status?: 'registered' | 'checked_in' | 'confirmed';
+  decision?: 'not_registered' | 'moved_to_next' | 'ended';
+  size?: number;
+  include_removed?: boolean;
+}
+
 /**
- * Loops pages of `GET /admin/company-events/:id/allocations` into one export
- * set — mirrors `use-event-eligible-clients-export.ts`'s page-looping pattern.
+ * Loops pages of `GET /admin/company-events/:id/allocations` into one
+ * export set — mirrors `use-event-eligible-clients-export.ts`'s page-looping pattern.
  */
-export const fetchEventAllocationsExportRows = async (eventId: string): Promise<EventAllocationsExportResult> => {
+export const fetchEventAllocationsExportRows = async (
+  eventId: string,
+  filters: EventAllocationsExportFilters = {},
+): Promise<EventAllocationsExportResult> => {
   const rows: EventAllocation[] = [];
   let page = 1;
   let total = Infinity;
 
   while (rows.length < total && rows.length < ALLOCATIONS_EXPORT_ROW_CAP) {
     const { items, meta } = await apiGetPaged(`/admin/company-events/${eventId}/allocations`, EventAllocationSchema, {
-      params: { page, limit: EXPORT_PAGE_SIZE, include_removed: true },
+      params: { page, limit: EXPORT_PAGE_SIZE, ...filters },
     });
     total = meta.total ?? items.length;
     rows.push(...items);
@@ -40,6 +52,7 @@ export const fetchEventAllocationsExportRows = async (eventId: string): Promise<
 export const useEventAllocationsExport = () => {
   return useMutation({
     mutationKey: companyEventKeys.export('allocations'),
-    mutationFn: (eventId: string) => fetchEventAllocationsExportRows(eventId),
+    mutationFn: ({ eventId, filters }: { eventId: string; filters?: EventAllocationsExportFilters }) =>
+      fetchEventAllocationsExportRows(eventId, filters),
   });
 };
