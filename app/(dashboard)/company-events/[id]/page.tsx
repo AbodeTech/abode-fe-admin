@@ -447,6 +447,7 @@ function EventDetailContent() {
           downloadCsv(
             rows.map((row) => ({
               name: row.name,
+              name_on_document: row.name_on_document ?? "",
               email: row.email,
               phone: row.phone,
               referred_by: row.referrer?.name ?? "",
@@ -456,6 +457,10 @@ function EventDetailContent() {
               attending_as: row.getting_land ? 'Getting land' : 'Visitor',
               size: row.size_reserved ?? "",
               size_unit: row.size_reserved != null ? row.size_unit ?? event?.size_unit ?? "sqm" : "",
+              development_fee_paid: row.dev_fee?.paid ?? "",
+              development_fee_total: row.dev_fee?.total ?? "",
+              development_fee_status:
+                row.dev_fee?.state === "paid" ? "Paid" : row.dev_fee?.state === "part_paid" ? "Part paid" : row.dev_fee ? "Not paid" : "",
               status: row.status ?? '',
               pickup_location: row.pickup_location ?? "",
               representative_name: row.representative?.name ?? "",

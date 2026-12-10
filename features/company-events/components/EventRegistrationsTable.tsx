@@ -33,6 +33,29 @@ const formatNumber = (value: number) => new Intl.NumberFormat("en-NG").format(va
 const formatSize = (row: EventRegistrationRow) =>
   row.size_reserved != null ? `${formatNumber(row.size_reserved)} ${row.size_unit || "sqm"}` : "—";
 
+const formatNaira = (value: number) => `₦${formatNumber(value)}`;
+
+/** Development fee on the plan as "paid of total"; visitors and plans without a levy show a dash. */
+function DevFeeCell({ row }: { row: EventRegistrationRow }) {
+  const fee = row.dev_fee;
+  if (!fee) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className="block">
+      <span className="block tabular-nums">
+        {formatNaira(fee.paid)} of {formatNaira(fee.total)}
+      </span>
+      {fee.state === "paid" ? (
+        <span className="block text-xs text-emerald-700">Paid</span>
+      ) : null}
+    </span>
+  );
+}
+
+const devFeeText = (row: EventRegistrationRow) =>
+  row.dev_fee
+    ? `${formatNaira(row.dev_fee.paid)} of ${formatNaira(row.dev_fee.total)}${row.dev_fee.state === "paid" ? " · Paid" : ""}`
+    : "—";
+
 const formatDateTime = (value?: string | null) => {
   if (!value) return "—";
   const date = new Date(value);
@@ -83,10 +106,12 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
           ) : (
             safeRows.map((row) => (
               <AdminMobileCard key={row.registration_id} title={row.name} subtitle={row.email}>
+                <AdminMobileField label="Name on document" value={row.name_on_document || "—"} />
                 <AdminMobileField label="Referred by" value={<ReferrerCell row={row} />} />
                 <AdminMobileField label="Category" value={<Badge variant="secondary">{CATEGORY_LABELS[row.category]}</Badge>} />
                 <AdminMobileField label="Attending as" value={row.getting_land ? 'Getting land' : 'Visitor'} />
                 <AdminMobileField label="Size" value={formatSize(row)} />
+                <AdminMobileField label="Development fee" value={devFeeText(row)} />
                 <AdminMobileField label="Status" value={row.status ?? 'Registered'} />
                 <AdminMobileField label="Pickup" value={row.pickup_location ?? "—"} />
                 {row.representative ? (
@@ -109,6 +134,9 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                 <TableHead className="min-w-44 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Name
                 </TableHead>
+                <TableHead className="min-w-44 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Name on document
+                </TableHead>
                 <TableHead className="min-w-52 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Contact
                 </TableHead>
@@ -120,6 +148,7 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                 </TableHead>
                 <TableHead className="min-w-28 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Attending as</TableHead>
                 <TableHead className="min-w-24 whitespace-nowrap px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Size</TableHead>
+                <TableHead className="min-w-44 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Development fee</TableHead>
                 <TableHead className="min-w-28 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Status</TableHead>
                 <TableHead className="min-w-40 whitespace-normal px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   Pickup
@@ -133,7 +162,7 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
             <TableBody>
               {safeRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={10}className="whitespace-normal px-4 py-12 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={12} className="whitespace-normal px-4 py-12 text-center text-sm text-muted-foreground">
                     No one has registered yet.
                   </TableCell>
                 </TableRow>
@@ -142,6 +171,9 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                   <TableRow key={row.registration_id}>
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed">
                       <span className="block wrap-break-word font-medium">{row.name}</span>
+                    </TableCell>
+                    <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
+                      {row.name_on_document || <span className="text-muted-foreground">—</span>}
                     </TableCell>
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       <span className="block">{row.email}</span>
@@ -160,6 +192,9 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                     </TableCell>
                     <TableCell className="align-top px-4 py-4">{row.getting_land ? 'Getting land' : 'Visitor'}</TableCell>
                     <TableCell className="align-top whitespace-nowrap px-4 py-4 tabular-nums">{formatSize(row)}</TableCell>
+                    <TableCell className="align-top whitespace-nowrap px-4 py-4">
+                      <DevFeeCell row={row} />
+                    </TableCell>
                     <TableCell className="align-top px-4 py-4">{row.status ?? 'Registered'}</TableCell>
                     <TableCell className="min-w-0 align-top whitespace-normal px-4 py-4 leading-relaxed wrap-break-word">
                       {row.pickup_location ?? "—"}
