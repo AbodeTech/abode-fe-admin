@@ -199,6 +199,24 @@ export const EventAllocationSchema = z.object({
     .object({ state: z.enum(['paid', 'partial', 'none']), paid_pct: z.number() })
     .nullable()
     .optional(),
+  /** Who referred this buyer on Abode; null when nobody did. */
+  referrer: z
+    .object({ name: z.string(), email: z.string().nullable(), phone: z.string().nullable() })
+    .nullable()
+    .optional(),
+  /** The land plan behind the invitation. `size` is per plot; total = size × no_of_units. */
+  plan: z
+    .object({
+      asset_type: z.string().nullable(),
+      start_date: z.string().nullable(),
+      size: z.number().nullable(),
+      no_of_units: z.number().nullable(),
+      status: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** Block and plot already given on the plan; empty until allocated on the ground. */
+  plots: z.array(z.object({ block: z.string(), plot: z.string() })).optional(),
 });
 export type EventAllocation = z.infer<typeof EventAllocationSchema>;
 

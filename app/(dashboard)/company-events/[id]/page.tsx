@@ -24,6 +24,7 @@ import {
   EventAllocatedTable,
   EditCompanyEventDialog,
   AttendeeActionDialog,
+  RegisterAnyoneDialog,
   ConfirmationSheetPanel,
   EventAllocationFilters,
   InvitedClientsFilters,
@@ -93,6 +94,7 @@ function EventDetailContent() {
   const selectedPlotCount = Array.from(selected.values()).reduce((sum, row) => sum + row.no_of_units, 0);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [registerAnyoneOpen, setRegisterAnyoneOpen] = useState(false);
   const [attendeeAction, setAttendeeAction] = useState<{
     mode: 'register' | 'pickup'; registrationId: string; name: string; email: string | null; phone: string | null;
   } | null>(null);
@@ -399,10 +401,17 @@ function EventDetailContent() {
 
   const handleExportAllocated = () => {
     if (!eventId) return;
-    exportAllocations.mutate(eventId, {
+    // Same filters as the table, so "Not registered" exports only the people who have not registered.
+    const filters = {
+      search: allocSearchParam || undefined,
+      ...invitedFilterToQuery(allocView),
+      size: allocSizeParam ?? undefined,
+      include_removed: showCancelledAllocations,
+    };
+    exportAllocations.mutate({ eventId, filters }, {
       onSuccess: ({ rows, truncated }) => {
         if (!rows.length) {
-          toast.info("No one has been invited yet");
+          toast.info("No invited clients match these filters");
           return;
         }
         downloadCsv(
@@ -411,6 +420,18 @@ function EventDetailContent() {
             name_on_document: row.name_on_document ?? "",
             email: row.email ?? "",
             phone: row.phone ?? "",
+            referrer_name: row.referrer?.name ?? "",
+            referrer_email: row.referrer?.email ?? "",
+            referrer_phone: row.referrer?.phone ?? "",
+            asset_type: row.plan?.asset_type ?? "",
+            start_date: row.plan?.start_date ? row.plan.start_date.slice(0, 10) : "",
+            total_size:
+              row.plan?.size != null ? row.plan.size * (row.plan.no_of_units || 1) : row.size_reserved ?? "",
+            no_of_plots: row.plan?.no_of_units ?? "",
+            plot_size: row.plan?.size ?? "",
+            block: (row.plots ?? []).map((p) => p.block).join("; "),
+            plot: (row.plots ?? []).map((p) => p.plot).join("; "),
+            plan_status: row.plan?.status ?? "",
             status: row.status,
             land_status: row.allocation_status ?? 'allocated',
             decision: row.outcome === 'moved_to_next' ? 'moved to next allocation' : row.outcome === 'ended' ? 'ended here' : '',
@@ -426,7 +447,7 @@ function EventDetailContent() {
             checked_in_at: row.checked_in_at ?? '',
             confirmed_at: row.confirmed_at ?? '',
           })),
-          `invited-clients_${eventId}.csv`
+          `invited-clients${allocView === "all" ? "" : `_${allocView.replace(/_/g, "-")}`}_${eventId}.csv`
         );
         if (truncated) toast.warning("Capped at 1,000 rows.");
         else toast.success("Export ready");
@@ -963,10 +984,17 @@ function EventDetailContent() {
                   </p>
                 </div>
               </div>
-              <Button variant="outline" size="sm" onClick={handleExportRegistrations} disabled={exportRegistrations.isPending}>
-                {exportRegistrations.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                Export
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {canManageEvents && event.status === "published" && (
+                  <Button size="sm" onClick={() => setRegisterAnyoneOpen(true)}>
+                    Register someone
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" onClick={handleExportRegistrations} disabled={exportRegistrations.isPending}>
+                  {exportRegistrations.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  Export
+                </Button>
+              </div>
             </div>
 
             <EventRegistrationFilters
@@ -1020,6 +1048,14 @@ function EventDetailContent() {
         destructive
       />
       <ConfirmationSheetPanel open={sheetOpen} onOpenChange={setSheetOpen} eventId={eventId} pickupLocations={event.pickup_locations} canManage={canManageEvents} />
+      {registerAnyoneOpen && (
+        <RegisterAnyoneDialog
+          open
+          onOpenChange={setRegisterAnyoneOpen}
+          eventId={eventId}
+          pickupLocations={event.pickup_locations}
+        />
+      )}
       {attendeeAction && (
         <AttendeeActionDialog
           open

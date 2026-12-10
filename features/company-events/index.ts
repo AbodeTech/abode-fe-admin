@@ -30,6 +30,7 @@ export * from './components/EventAllocatedTable';
 export * from './components/EventRegistrationFilters';
 export * from './components/EventRegistrationsTable';
 export * from './components/AttendeeActionDialog';
+export * from './components/RegisterAnyoneDialog';
 export * from './components/ConfirmationSheetPanel';
 export * from './components/EventsListTable';
 export * from './components/EventMetricsPanel';
