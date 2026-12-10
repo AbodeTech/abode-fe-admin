@@ -19,6 +19,7 @@ export * from './hooks/use-event-eligible-clients-export';
 export * from './hooks/use-event-allocations-export';
 export * from './hooks/use-event-registrations-export';
 export * from './hooks/use-company-events-export';
+export * from './components/EditCompanyEventDialog';
 export * from './lib/csv';
 export * from './components/CompanyEventForm';
 export * from './components/PickupLocationInput';
