@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 interface PickupLocationInputProps {
+  id?: string;
   value: string[];
   onChange: (value: string[]) => void;
   placeholder?: string;
@@ -21,7 +22,7 @@ interface PickupLocationInputProps {
  * location names — Enter or "Add" commits the current input as a removable
  * badge, backed by local `string[]` state until the surrounding form submits.
  */
-export function PickupLocationInput({ value, onChange, placeholder = "e.g. Ikeja bus park", className }: PickupLocationInputProps) {
+export function PickupLocationInput({ id, value, onChange, placeholder = "e.g. Ikeja bus park", className }: PickupLocationInputProps) {
   const [draft, setDraft] = useState("");
 
   const commit = () => {
@@ -43,6 +44,7 @@ export function PickupLocationInput({ value, onChange, placeholder = "e.g. Ikeja
     <div className={cn("space-y-2", className)}>
       <div className="flex gap-2">
         <Input
+          id={id}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {

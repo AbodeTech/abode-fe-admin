@@ -14,8 +14,8 @@ export default function CompanyEventNewPage() {
       <div>
         <h1 className="text-xl font-semibold">New company event</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Site inspections need only a site, date, and time. Allocation days also set a target
-          size and pickup locations for the eligibility batch.
+          Pick-up locations are optional for site inspections. Allocation days require an
+          available size and at least one pick-up location.
         </p>
       </div>
       {/* CompanyEventForm reads useSearchParams() — Next.js requires a Suspense boundary around any such consumer during static generation. */}
