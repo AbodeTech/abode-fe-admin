@@ -39,6 +39,7 @@ import {
   EventMetricsPanel,
   EventRegistrationFilters,
   EventRegistrationsTable,
+  devFeePercent,
   downloadCsv,
   useCompanyEvent,
   useDeallocateEventClient,
@@ -459,6 +460,7 @@ function EventDetailContent() {
               size_unit: row.size_reserved != null ? row.size_unit ?? event?.size_unit ?? "sqm" : "",
               development_fee_paid: row.dev_fee?.paid ?? "",
               development_fee_total: row.dev_fee?.total ?? "",
+              development_fee_percent: devFeePercent(row.dev_fee) ?? "",
               development_fee_status:
                 row.dev_fee?.state === "paid" ? "Paid" : row.dev_fee?.state === "part_paid" ? "Part paid" : row.dev_fee ? "Not paid" : "",
               status: row.status ?? '',

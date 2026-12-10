@@ -35,26 +35,39 @@ const formatSize = (row: EventRegistrationRow) =>
 
 const formatNaira = (value: number) => `₦${formatNumber(value)}`;
 
-/** Development fee on the plan as "paid of total"; visitors and plans without a levy show a dash. */
+/** Share of the development fee paid, 0–100 (whole number); null when there is no total to divide by. */
+export const devFeePercent = (fee: EventRegistrationRow["dev_fee"]): number | null => {
+  if (!fee) return null;
+  if (fee.state === "paid") return 100;
+  if (!fee.total) return null;
+  // Floor so a part-paid fee never rounds up to 100%.
+  return Math.min(99, Math.floor((fee.paid / fee.total) * 100));
+};
+
+/** Development fee on the plan as "paid of total" with the percentage; visitors and plans without a levy show a dash. */
 function DevFeeCell({ row }: { row: EventRegistrationRow }) {
   const fee = row.dev_fee;
   if (!fee) return <span className="text-muted-foreground">—</span>;
+  const pct = devFeePercent(fee);
   return (
     <span className="block">
       <span className="block tabular-nums">
         {formatNaira(fee.paid)} of {formatNaira(fee.total)}
       </span>
-      {fee.state === "paid" ? (
-        <span className="block text-xs text-emerald-700">Paid</span>
+      {pct != null ? (
+        <span className={`block text-xs tabular-nums ${fee.state === "paid" ? "text-emerald-700" : "text-muted-foreground"}`}>
+          {pct}% paid
+        </span>
       ) : null}
     </span>
   );
 }
 
-const devFeeText = (row: EventRegistrationRow) =>
-  row.dev_fee
-    ? `${formatNaira(row.dev_fee.paid)} of ${formatNaira(row.dev_fee.total)}${row.dev_fee.state === "paid" ? " · Paid" : ""}`
-    : "—";
+const devFeeText = (row: EventRegistrationRow) => {
+  if (!row.dev_fee) return "—";
+  const pct = devFeePercent(row.dev_fee);
+  return `${formatNaira(row.dev_fee.paid)} of ${formatNaira(row.dev_fee.total)}${pct != null ? ` · ${pct}% paid` : ""}`;
+};
 
 const formatDateTime = (value?: string | null) => {
   if (!value) return "—";
