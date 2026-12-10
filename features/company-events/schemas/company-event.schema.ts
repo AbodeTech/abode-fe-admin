@@ -274,6 +274,17 @@ export const EventRegistrationRowSchema = z.object({
   /** Land reserved for this person at the event; null for visitors (no allocation). */
   size_reserved: z.number().nullable().optional(),
   size_unit: z.string().nullable().optional(),
+  /** Name on the land documents (from the plan's asset questions); null for visitors or when unset. */
+  name_on_document: z.string().nullable().optional(),
+  /** Development fee (levy) on the plan: paid of total. Null for visitors or a plan without one. */
+  dev_fee: z
+    .object({
+      paid: z.number(),
+      total: z.number(),
+      state: z.enum(["paid", "part_paid", "not_paid"]),
+    })
+    .nullable()
+    .optional(),
   /** Someone attending in the registrant's place, named on the registration form. */
   representative: EventRepresentativeSchema.nullable().optional(),
   checked_in_at: z.string().nullable().optional(),
