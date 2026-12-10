@@ -152,6 +152,10 @@ export function toUserAsset(raw: Record<string, unknown>): UserAsset {
     _id: asString(raw._id || raw.id),
     updated_at: asDateString(raw.updatedAt ?? raw.updated_at),
     status,
+    relocated_to_plan_id: asString(raw.relocated_to_plan_id) || null,
+    relocated_from_plan_id: asString(raw.relocated_from_plan_id) || null,
+    closed_at: asDateString(raw.closed_at) || null,
+    closure_reason: asString(raw.closure_reason) || null,
     commission_config_version:
       raw.commission_config_version == null ? null : asNumber(raw.commission_config_version),
     commission_recipients: commissionRecipients,

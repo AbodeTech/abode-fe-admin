@@ -145,6 +145,7 @@ export const RelocationPlanPayloadSchema = z.object({
   size_sqm: z.number().int().positive(),
   number_of_units: z.number().int().positive(),
   queue_signature_reminder: z.boolean().optional(),
+  start_date: z.string().optional(),
   asset_price: z.number().nonnegative().optional(),
   initial_payment: z.number().nonnegative().optional(),
   monthly_payment: z.number().nonnegative().optional(),
@@ -222,7 +223,9 @@ export const PlanCreationAssetSchema = z.object({
   offers: z
     .array(
       z.looseObject({
-        offer_type: z.enum(['flex', 'full-ownership', 'commercial']),
+        // Every type an estate can carry. Leaving one out rejects the whole list, which
+        // emptied the asset picker wherever all offers are asked for at once.
+        offer_type: z.enum(['flex', 'full-ownership', 'commercial', 'developer-plot']),
         is_active: z.boolean(),
       }),
     )

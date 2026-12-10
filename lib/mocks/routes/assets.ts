@@ -483,6 +483,11 @@ export function offerTree(row: MockAsset): MockOffer[] {
   return trees[row._id];
 }
 
+/** For portfolio-analytics.ts's in-process roll-up of every asset that is not soft-deleted — not an HTTP route. */
+export function listLiveAssets(): MockAsset[] {
+  return assets.filter((candidate) => !candidate.deleted_at);
+}
+
 /** For lib/mocks/routes/land-configuration.ts — the same lookup every write route here uses. */
 export function findActiveAsset(assetId: string): MockAsset | undefined {
   return assets.find((candidate) => candidate._id === assetId && !candidate.deleted_at);
@@ -1114,9 +1119,17 @@ export const assetRoutes: MockRoutes = {
       is_active?: boolean;
       allocation_qualification_pct?: number;
       payment_type?: string;
+      open_to_recovery_moves?: boolean;
     }>(raw);
 
     const changes: string[] = [];
+    if (dto.open_to_recovery_moves !== undefined) {
+      const current = (offer as { open_to_recovery_moves?: boolean }).open_to_recovery_moves ?? false;
+      if (dto.open_to_recovery_moves !== current) {
+        changes.push(dto.open_to_recovery_moves ? 'opened to recovery moves' : 'closed to recovery moves');
+      }
+      (offer as { open_to_recovery_moves?: boolean }).open_to_recovery_moves = dto.open_to_recovery_moves;
+    }
     if (dto.is_active !== undefined && dto.is_active !== offer.is_active) {
       changes.push(dto.is_active ? 'reactivated' : 'deactivated');
     }
