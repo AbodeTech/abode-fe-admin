@@ -22,6 +22,7 @@ import {
   DEFAULT_EVENT_ELIGIBLE_LIMIT,
   DEFAULT_EVENT_REGISTRATIONS_LIMIT,
   EventAllocatedTable,
+  EditCompanyEventDialog,
   AttendeeActionDialog,
   ConfirmationSheetPanel,
   EventAllocationFilters,
@@ -562,9 +563,9 @@ function EventDetailContent() {
               </Badge>
             )}
           </div>
-          {canManageEvents && (
-          <div className="flex items-center gap-2">
-            {event.status !== "closed" && (
+          <div className="flex flex-wrap items-center gap-2">
+            {canManageEvents && event.status !== "closed" && <EditCompanyEventDialog event={event} />}
+            {canManageEvents && event.status !== "closed" && (
               <Button
                 variant="outline"
                 size="sm"
@@ -580,13 +581,13 @@ function EventDetailContent() {
                 {event.registration_paused ? "Resume registration" : "Pause registration"}
               </Button>
             )}
-            {event.status === "draft" && (
+            {canManageEvents && event.status === "draft" && (
               <Button size="sm" onClick={handlePublish} disabled={updateEventStatus.isPending}>
                 {updateEventStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Publish
               </Button>
             )}
-            {event.status === "published" && (
+            {canManageEvents && event.status === "published" && (
               <Button
                 variant="outline"
                 size="sm"
@@ -596,14 +597,13 @@ function EventDetailContent() {
                 Close event
               </Button>
             )}
-            {event.status === "closed" && (
+            {canManageEvents && event.status === "closed" && (
               <Button variant="outline" size="sm" onClick={handleReopen} disabled={updateEventStatus.isPending}>
                 {updateEventStatus.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Reopen
               </Button>
             )}
           </div>
-          )}
         </div>
         <p className="text-sm text-muted-foreground">
           {event.asset_name} · {new Date(event.date).toLocaleDateString()} at {event.time}
