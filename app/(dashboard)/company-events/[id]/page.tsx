@@ -24,6 +24,7 @@ import {
   EventAllocatedTable,
   EditCompanyEventDialog,
   AttendeeActionDialog,
+  RegisterAnyoneDialog,
   ConfirmationSheetPanel,
   EventAllocationFilters,
   InvitedClientsFilters,
@@ -93,6 +94,7 @@ function EventDetailContent() {
   const selectedPlotCount = Array.from(selected.values()).reduce((sum, row) => sum + row.no_of_units, 0);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [registerAnyoneOpen, setRegisterAnyoneOpen] = useState(false);
   const [attendeeAction, setAttendeeAction] = useState<{
     mode: 'register' | 'pickup'; registrationId: string; name: string; email: string | null; phone: string | null;
   } | null>(null);
@@ -982,10 +984,17 @@ function EventDetailContent() {
                   </p>
                 </div>
               </div>
-              <Button variant="outline" size="sm" onClick={handleExportRegistrations} disabled={exportRegistrations.isPending}>
-                {exportRegistrations.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                Export
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {canManageEvents && event.status === "published" && (
+                  <Button size="sm" onClick={() => setRegisterAnyoneOpen(true)}>
+                    Register someone
+                  </Button>
+                )}
+                <Button variant="outline" size="sm" onClick={handleExportRegistrations} disabled={exportRegistrations.isPending}>
+                  {exportRegistrations.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  Export
+                </Button>
+              </div>
             </div>
 
             <EventRegistrationFilters
@@ -1039,6 +1048,14 @@ function EventDetailContent() {
         destructive
       />
       <ConfirmationSheetPanel open={sheetOpen} onOpenChange={setSheetOpen} eventId={eventId} pickupLocations={event.pickup_locations} canManage={canManageEvents} />
+      {registerAnyoneOpen && (
+        <RegisterAnyoneDialog
+          open
+          onOpenChange={setRegisterAnyoneOpen}
+          eventId={eventId}
+          pickupLocations={event.pickup_locations}
+        />
+      )}
       {attendeeAction && (
         <AttendeeActionDialog
           open
