@@ -19,7 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import type { EventRegistrationRow, RegistrationCategory } from "../schemas/company-event.schema";
+import { attendingAsLabel, type EventRegistrationRow, type RegistrationCategory } from "../schemas/company-event.schema";
 
 const CATEGORY_LABELS: Record<RegistrationCategory, string> = {
   associate_pro: "Associate Pro",
@@ -122,7 +122,7 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                 <AdminMobileField label="Name on document" value={row.name_on_document || "—"} />
                 <AdminMobileField label="Referred by" value={<ReferrerCell row={row} />} />
                 <AdminMobileField label="Category" value={<Badge variant="secondary">{CATEGORY_LABELS[row.category]}</Badge>} />
-                <AdminMobileField label="Attending as" value={row.getting_land ? 'Getting land' : 'Visitor'} />
+                <AdminMobileField label="Attending as" value={attendingAsLabel(row)} />
                 <AdminMobileField label="Size" value={formatSize(row)} />
                 <AdminMobileField label="Development fee" value={devFeeText(row)} />
                 <AdminMobileField label="Status" value={row.status ?? 'Registered'} />
@@ -203,7 +203,7 @@ export function EventRegistrationsTable({ rows, isLoading, onChangePickup }: Eve
                     <TableCell className="align-top whitespace-nowrap px-4 py-4">
                       <Badge variant="secondary">{CATEGORY_LABELS[row.category]}</Badge>
                     </TableCell>
-                    <TableCell className="align-top px-4 py-4">{row.getting_land ? 'Getting land' : 'Visitor'}</TableCell>
+                    <TableCell className="align-top px-4 py-4">{attendingAsLabel(row)}</TableCell>
                     <TableCell className="align-top whitespace-nowrap px-4 py-4 tabular-nums">{formatSize(row)}</TableCell>
                     <TableCell className="align-top whitespace-nowrap px-4 py-4">
                       <DevFeeCell row={row} />
