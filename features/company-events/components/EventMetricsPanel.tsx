@@ -121,6 +121,7 @@ export function EventMetricsPanel({
 
   return (
     <div className="space-y-6">
+      <RegistrationsSection analytics={analytics} />
       <LandSection
         analytics={analytics}
         unit={unit}
@@ -140,7 +141,6 @@ export function EventMetricsPanel({
       />
       <BySizeSection analytics={analytics} unit={unit} />
       <DevLevySection analytics={analytics} unit={unit} />
-      <VisitorsSection analytics={analytics} />
       <BusesSection analytics={analytics} unit={unit} />
       <StepsSection analytics={analytics} unit={unit} />
       <RepresentativesSection analytics={analytics} unit={unit} />
@@ -393,44 +393,83 @@ function BusesSection({ analytics, unit }: { analytics: EventAnalytics; unit: st
   );
 }
 
-function VisitorsSection({ analytics }: { analytics: EventAnalytics }) {
+/**
+ * The registration story in one place, in order: how many we invited, how many registered in
+ * total, how many of those came from the invitations and how many through the public link, then
+ * who the public registrants are (caretaker first, then Associate Pro, then guest).
+ */
+function RegistrationsSection({ analytics }: { analytics: EventAnalytics }) {
+  const land = analytics.land;
   const v = analytics.visitors;
-  const total = v?.total ?? analytics.summary?.visitors ?? 0;
-  if (!v) {
-    return (
-      <Section title="Visitors">
-        <Figure label="Visitors" value={formatNumber(total)} hint="Signed up through the public link" />
-      </Section>
-    );
-  }
-  const groups = [
-    { key: "caretaker", label: "Caretakers", value: v.caretakers.count, color: BLUE, hint: "Realtor of a buyer getting land here" },
-    { key: "pro", label: "Associate Pro", value: v.associate_pro, color: "#7c5cd6", hint: "Not linked to an invited buyer" },
-    { key: "guest", label: "Guests", value: v.guests, color: SLATE, hint: "Everyone else" },
-  ];
+  const publicCount = v?.total ?? analytics.summary?.visitors ?? 0;
+  const movedOn = land?.moved_to_next.count ?? 0;
+  const invited = land ? land.invited.count + movedOn : null;
+  const fromInvite = land?.registered.count ?? null;
+  const totalRegistered = (fromInvite ?? 0) + publicCount;
+
+  const groups = v
+    ? [
+        { key: "caretaker", label: "Caretakers", value: v.caretakers.count, color: BLUE, hint: "Realtor of a buyer getting land here" },
+        { key: "pro", label: "Associate Pro", value: v.associate_pro, color: "#7c5cd6", hint: "Chose Associate Pro on the form" },
+        { key: "guest", label: "Guests", value: v.guests, color: SLATE, hint: "Everyone else" },
+      ]
+    : [];
+
   return (
-    <Section
-      title="Visitors"
-      hint="People who signed up through the public link. A caretaker (the realtor of a buyer getting land) counts there first, even if they are also an Associate Pro."
-    >
+    <Section title="Registrations" hint="Who we invited, who registered, and who came through the public link.">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Figure label="Visitors" value={formatNumber(total)} hint="Signed up through the public link" />
-        {groups.map((g) => (
-          <Figure key={g.key} label={g.label} value={formatNumber(g.value)} hint={`${pct(g.value, total)}% · ${g.hint}`} />
-        ))}
+        <Figure
+          label="1. Invited"
+          value={invited != null ? formatNumber(invited) : "—"}
+          hint={
+            invited == null
+              ? "No invitations"
+              : `Invitations, one per plot${movedOn ? ` · ${formatNumber(movedOn)} since moved to the next allocation` : ""}`
+          }
+        />
+        <Figure label="2. Total registered" value={formatNumber(totalRegistered)} hint="From the invitations and the public link" />
+        <Figure
+          label="3. From the invitations"
+          value={fromInvite != null ? formatNumber(fromInvite) : "—"}
+          hint={
+            fromInvite != null && invited
+              ? `${pct(fromInvite, invited)}% of invited · ${pct(fromInvite, totalRegistered)}% of registered · getting land`
+              : "Getting land"
+          }
+        />
+        <Figure
+          label="4. Public"
+          value={formatNumber(publicCount)}
+          hint={`${pct(publicCount, totalRegistered)}% of registered · signed up through the public link`}
+        />
       </div>
-      <div className="mt-5 space-y-2">
-        <StackedBar total={total} parts={groups.map((g) => ({ key: g.key, value: g.value, color: g.color, label: g.label }))} />
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-          {groups.map((g) => (
-            <span key={g.key} className="flex items-center gap-1.5">
-              <Swatch color={g.color} />
-              {g.label} {formatNumber(g.value)}
-            </span>
-          ))}
+
+      {v && (
+        <div className="mt-6 border-t border-slate-100 pt-4">
+          <h4 className="text-sm font-semibold text-slate-900">5. Public, broken down</h4>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Each person counts once, in this order: a caretaker (the realtor of a buyer getting land) first, even if
+            they are also an Associate Pro; then Associate Pro; then guest.
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {groups.map((g) => (
+              <Figure key={g.key} label={g.label} value={formatNumber(g.value)} hint={`${pct(g.value, publicCount)}% of public · ${g.hint}`} />
+            ))}
+          </div>
+          <div className="mt-4 space-y-2">
+            <StackedBar total={publicCount} parts={groups.map((g) => ({ key: g.key, value: g.value, color: g.color, label: g.label }))} />
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+              {groups.map((g) => (
+                <span key={g.key} className="flex items-center gap-1.5">
+                  <Swatch color={g.color} />
+                  {g.label} {formatNumber(g.value)}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
-      {v.caretakers.items.length > 0 && (
+      )}
+      {v && v.caretakers.items.length > 0 && (
         <div className="mt-5 overflow-x-auto border-t border-slate-100 pt-4">
           <table className="w-full min-w-[520px] text-sm">
             <thead>
