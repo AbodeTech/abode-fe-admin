@@ -140,6 +140,7 @@ export function EventMetricsPanel({
       />
       <BySizeSection analytics={analytics} unit={unit} />
       <DevLevySection analytics={analytics} unit={unit} />
+      <VisitorsSection analytics={analytics} />
       <BusesSection analytics={analytics} unit={unit} />
       <StepsSection analytics={analytics} unit={unit} />
       <RepresentativesSection analytics={analytics} unit={unit} />
@@ -343,8 +344,7 @@ function BusesSection({ analytics, unit }: { analytics: EventAnalytics; unit: st
   const buses = analytics.buses ?? [];
   return (
     <Section title="Buses" hint="Registered buyers and the visitors coming with them, by pickup point.">
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Figure label="Visitors" value={formatNumber(s?.visitors)} hint="Signed up through the public link" />
+      <div className="mb-4">
         <Figure
           label="Expected on the day"
           value={formatNumber(s?.expected)}
@@ -387,6 +387,77 @@ function BusesSection({ analytics, unit }: { analytics: EventAnalytics; unit: st
                 })}
             </tbody>
           </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function VisitorsSection({ analytics }: { analytics: EventAnalytics }) {
+  const v = analytics.visitors;
+  const total = v?.total ?? analytics.summary?.visitors ?? 0;
+  if (!v) {
+    return (
+      <Section title="Visitors">
+        <Figure label="Visitors" value={formatNumber(total)} hint="Signed up through the public link" />
+      </Section>
+    );
+  }
+  const groups = [
+    { key: "caretaker", label: "Caretakers", value: v.caretakers.count, color: BLUE, hint: "Realtor of a buyer getting land here" },
+    { key: "pro", label: "Associate Pro", value: v.associate_pro, color: "#7c5cd6", hint: "Not linked to an invited buyer" },
+    { key: "guest", label: "Guests", value: v.guests, color: SLATE, hint: "Everyone else" },
+  ];
+  return (
+    <Section
+      title="Visitors"
+      hint="People who signed up through the public link. A caretaker (the realtor of a buyer getting land) counts there first, even if they are also an Associate Pro."
+    >
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Figure label="Visitors" value={formatNumber(total)} hint="Signed up through the public link" />
+        {groups.map((g) => (
+          <Figure key={g.key} label={g.label} value={formatNumber(g.value)} hint={`${pct(g.value, total)}% · ${g.hint}`} />
+        ))}
+      </div>
+      <div className="mt-5 space-y-2">
+        <StackedBar total={total} parts={groups.map((g) => ({ key: g.key, value: g.value, color: g.color, label: g.label }))} />
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+          {groups.map((g) => (
+            <span key={g.key} className="flex items-center gap-1.5">
+              <Swatch color={g.color} />
+              {g.label} {formatNumber(g.value)}
+            </span>
+          ))}
+        </div>
+      </div>
+      {v.caretakers.items.length > 0 && (
+        <div className="mt-5 overflow-x-auto border-t border-slate-100 pt-4">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
+                <th className="pb-2 font-medium">Caretaker</th>
+                <th className="pb-2 text-right font-medium">Their invited buyers</th>
+                <th className="pb-2 text-right font-medium">Of those, registered</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {v.caretakers.items.map((a, i) => (
+                <tr key={`${a.email ?? a.name}-${i}`}>
+                  <td className="py-2.5">
+                    <span className="block text-slate-900">{a.name || "—"}</span>
+                    {a.email && <span className="block text-xs text-slate-500">{a.email}</span>}
+                  </td>
+                  <td className="py-2.5 text-right tabular-nums text-slate-900">{formatNumber(a.buyers)}</td>
+                  <td className="py-2.5 text-right tabular-nums text-slate-700">{formatNumber(a.buyers_registered)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {v.caretakers.count > v.caretakers.items.length && (
+            <p className="mt-2 text-xs text-slate-500">
+              Showing {formatNumber(v.caretakers.items.length)} of {formatNumber(v.caretakers.count)}.
+            </p>
+          )}
         </div>
       )}
     </Section>

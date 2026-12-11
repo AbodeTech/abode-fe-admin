@@ -61,6 +61,8 @@ import {
   type EventEligibleClient,
   type EventRegistrationRow,
   type RegistrationCategory,
+  type AttendanceType,
+  attendingAsLabel,
 } from "@/features/company-events";
 
 function EventDetailContent() {
@@ -79,10 +81,9 @@ function EventDetailContent() {
   const regCategoryParam = (searchParams.get("reg_category") as RegistrationCategory | null) ?? null;
   const regStatusParam = (searchParams.get("reg_status") as EventAllocation['status'] | null) ?? null;
   const regAttendanceTypeValue = searchParams.get("reg_attendance_type");
-  const regAttendanceTypeParam: "visitor" | "getting_land" | null =
-    regAttendanceTypeValue === "visitor" || regAttendanceTypeValue === "getting_land"
-      ? regAttendanceTypeValue
-      : null;
+  const regAttendanceTypeParam: AttendanceType | null = (
+    ["visitor", "getting_land", "caretaker", "associate_pro", "guest"] as const
+  ).find((value) => value === regAttendanceTypeValue) ?? null;
   const regPickupParam = searchParams.get("reg_pickup") ?? "";
 
   const [searchTerm, setSearchTerm] = useState(searchParam);
@@ -230,7 +231,7 @@ function EventDetailContent() {
   const updateEventStatus = useUpdateEventStatus();
   const setRegistrationPaused = useSetRegistrationPaused();
 
-  const view = (searchParams.get("view") as "allocation" | "analytics" | "registrations" | null) ?? "allocation";
+  const view = (searchParams.get("view") as "allocation" | "analytics" | "registrations" | null) ?? "analytics";
 
   // `event.reserved_size` is the real, server-computed running total.
   const usedSize = event?.reserved_size ?? 0;
@@ -476,7 +477,7 @@ function EventDetailContent() {
               referrer_email: row.referrer?.email ?? "",
               referrer_phone: row.referrer?.phone ?? "",
               category: row.category,
-              attending_as: row.getting_land ? 'Getting land' : 'Visitor',
+              attending_as: attendingAsLabel(row),
               size: row.size_reserved ?? "",
               size_unit: row.size_reserved != null ? row.size_unit ?? event?.size_unit ?? "sqm" : "",
               development_fee_paid: row.dev_fee?.paid ?? "",
@@ -754,11 +755,11 @@ function EventDetailContent() {
           />
         </div>
       ) : (
-        <Tabs value={view} onValueChange={(value) => updateParams({ view: value === "allocation" ? null : value })}>
+        <Tabs value={view} onValueChange={(value) => updateParams({ view: value === "analytics" ? null : value })}>
           <TabsList>
+            <TabsTrigger value="analytics" className="cursor-pointer">Analytics</TabsTrigger>
             <TabsTrigger value="allocation" className="cursor-pointer">Allocation</TabsTrigger>
             <TabsTrigger value="registrations" className="cursor-pointer">Registrations</TabsTrigger>
-            <TabsTrigger value="analytics" className="cursor-pointer">Analytics</TabsTrigger>
           </TabsList>
 
           <TabsContent value="allocation" className="space-y-6 pt-4">

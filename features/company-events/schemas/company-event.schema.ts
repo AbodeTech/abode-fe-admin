@@ -281,6 +281,7 @@ export const EventRegistrationRowSchema = z.object({
   registration_id: z.string(),
   allocation_id: z.string().nullable(),
   getting_land: z.boolean().optional(),
+  attending_as: z.enum(['getting_land', 'caretaker', 'associate_pro', 'guest']).optional(),
   status: EventAllocationStatusSchema.optional(),
   name: z.string(),
   phone: z.string(),
@@ -458,5 +459,39 @@ export const EventAnalyticsSchema = z.object({
       confirmed: CountSizeSchema,
     })
     .optional(),
+  /**
+   * Who the visitors are, in order: caretakers (the realtor who brought one of the invited buyers
+   * to Abode), else an Associate Pro (from the form), else a guest.
+   */
+  visitors: z
+    .object({
+      total: z.number(),
+      caretakers: z.object({
+        count: z.number(),
+        items: z.array(
+          z.object({
+            name: z.string(),
+            email: z.string().nullable(),
+            buyers: z.number(),
+            buyers_registered: z.number(),
+          })
+        ),
+      }),
+      associate_pro: z.number(),
+      guests: z.number(),
+    })
+    .optional(),
 });
 export type EventAnalytics = z.infer<typeof EventAnalyticsSchema>;
+
+/** Who a registrant is attending as: getting land, else (visitors) caretaker, Associate Pro or guest. */
+export type AttendanceType = 'visitor' | 'getting_land' | 'caretaker' | 'associate_pro' | 'guest';
+export const ATTENDING_AS_LABELS: Record<'getting_land' | 'caretaker' | 'associate_pro' | 'guest', string> = {
+  getting_land: 'Getting land',
+  caretaker: 'Caretaker',
+  associate_pro: 'Associate Pro',
+  guest: 'Guest',
+};
+/** The label for a row; falls back to Getting land / Visitor for an older API without attending_as. */
+export const attendingAsLabel = (row: { attending_as?: keyof typeof ATTENDING_AS_LABELS; getting_land?: boolean }) =>
+  row.attending_as ? ATTENDING_AS_LABELS[row.attending_as] : row.getting_land ? 'Getting land' : 'Visitor';
