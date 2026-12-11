@@ -395,7 +395,7 @@ export function ManagerSnapshot({ viewAs, canManageTargets, manager, dashboard }
             actualDisplay={formatNairaShort(target.revenue_so_far)}
             targetDisplay={isSet(target.revenue_target) ? formatNairaShort(target.revenue_target) : undefined}
             percent={revenuePct}
-            tooltip={`Cash received this period on plans opened this period vs. active target. Currently ${formatNaira(target.revenue_so_far)}.`}
+            tooltip={`All payments received this period (new sales and recurring instalments) from the team and their referrals vs. active target. Currently ${formatNaira(target.revenue_so_far)}.`}
             noData={!isSet(target.revenue_target)}
             noDataLabel="No revenue target set"
           />
