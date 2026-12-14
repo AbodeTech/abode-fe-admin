@@ -38,6 +38,7 @@ import {
   type NonRegistrantOutcome,
   EventAllocationTable,
   EventMetricsPanel,
+  EventFeedbackPanel,
   EventRegistrationFilters,
   EventRegistrationsTable,
   devFeePercent,
@@ -231,7 +232,7 @@ function EventDetailContent() {
   const updateEventStatus = useUpdateEventStatus();
   const setRegistrationPaused = useSetRegistrationPaused();
 
-  const view = (searchParams.get("view") as "allocation" | "analytics" | "registrations" | null) ?? "analytics";
+  const view = (searchParams.get("view") as "allocation" | "analytics" | "registrations" | "feedback" | null) ?? "analytics";
 
   // `event.reserved_size` is the real, server-computed running total.
   const usedSize = event?.reserved_size ?? 0;
@@ -760,6 +761,7 @@ function EventDetailContent() {
             <TabsTrigger value="analytics" className="cursor-pointer">Analytics</TabsTrigger>
             <TabsTrigger value="allocation" className="cursor-pointer">Allocation</TabsTrigger>
             <TabsTrigger value="registrations" className="cursor-pointer">Registrations</TabsTrigger>
+            <TabsTrigger value="feedback" className="cursor-pointer">Feedback</TabsTrigger>
           </TabsList>
 
           <TabsContent value="allocation" className="space-y-6 pt-4">
@@ -1022,6 +1024,10 @@ function EventDetailContent() {
               limit={DEFAULT_EVENT_REGISTRATIONS_LIMIT}
               pageParam="reg_page"
             />
+          </TabsContent>
+
+          <TabsContent value="feedback" className="pt-4">
+            {eventId && view === "feedback" && <EventFeedbackPanel eventId={eventId} canManage={canManageEvents} />}
           </TabsContent>
 
           <TabsContent value="analytics" className="pt-4">
