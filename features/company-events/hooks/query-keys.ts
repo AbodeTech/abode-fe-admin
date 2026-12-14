@@ -10,5 +10,10 @@ export const companyEventKeys = {
   registrations: (eventId: string, filters?: Record<string, unknown>) =>
     [...companyEventKeys.all, 'registrations', eventId, filters] as const,
   metrics: (eventId: string) => [...companyEventKeys.all, 'metrics', eventId] as const,
+  feedback: (eventId: string) => [...companyEventKeys.all, 'feedback', eventId] as const,
+  feedbackSummary: (eventId: string) => [...companyEventKeys.feedback(eventId), 'summary'] as const,
+  feedbackInsights: (eventId: string) => [...companyEventKeys.feedback(eventId), 'insights'] as const,
+  feedbackList: (eventId: string, filters?: Record<string, unknown>) =>
+    [...companyEventKeys.feedback(eventId), 'list', filters] as const,
   export: (scope: string) => [...companyEventKeys.all, 'export', scope] as const,
 };

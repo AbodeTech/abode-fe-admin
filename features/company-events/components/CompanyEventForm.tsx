@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -68,6 +69,7 @@ const formSchema = z
 type CompanyEventFormValues = z.infer<typeof formSchema>;
 
 export function CompanyEventForm() {
+  const pickupLocationInputId = useId();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: assets, isLoading: assetsLoading } = useCompanyEventAssets();
@@ -106,12 +108,12 @@ export function CompanyEventForm() {
         assetId: values.asset_id,
         date: values.date,
         time: values.time,
+        pickupLocations: values.pickup_locations,
         ...(values.type === 'allocation' ? { openRegistration: values.open_registration } : {}),
         ...(values.type === "allocation"
           ? {
               availableSize: values.available_size,
               sizeUnit: values.size_unit,
-              pickupLocations: values.pickup_locations,
             }
           : {}),
       },
@@ -252,20 +254,28 @@ export function CompanyEventForm() {
                 )}
               />
             </div>
-
-            <FormField
-              control={form.control}
-              name="pickup_locations"
-              render={({ field }) => (
-                <FormItem>
-                  <Label>Preferred pickup locations</Label>
-                  <PickupLocationInput value={field.value} onChange={field.onChange} />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
           </div>
         )}
+
+        <FormField
+          control={form.control}
+          name="pickup_locations"
+          render={({ field }) => (
+            <FormItem>
+              <Label htmlFor={pickupLocationInputId}>
+                {activeType === "allocation"
+                  ? "Preferred pickup locations"
+                  : "Pick-up locations (optional)"}
+              </Label>
+              <PickupLocationInput
+                id={pickupLocationInputId}
+                value={field.value}
+                onChange={field.onChange}
+              />
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         {activeType === 'allocation' && <FormField
           control={form.control}

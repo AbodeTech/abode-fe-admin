@@ -78,4 +78,5 @@ export const ADMIN_LOG_ACTION_OPTIONS: ReadonlyArray<{ value: string; label: str
   { value: 'buy-asset', label: 'Buy asset' },
   { value: 'update-asset', label: 'Update asset' },
   { value: 'delete-asset', label: 'Delete asset' },
+  { value: 'register-event-attendee', label: 'Registered someone for an event' },
 ];

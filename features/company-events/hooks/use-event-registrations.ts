@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { apiGetPaged } from '@/lib/api-client';
 
-import { EventRegistrationRowSchema, type EventAllocationStatus, type RegistrationCategory } from '../schemas/company-event.schema';
+import { EventRegistrationRowSchema, type AttendanceType, type EventAllocationStatus, type RegistrationCategory } from '../schemas/company-event.schema';
 import { companyEventKeys } from './query-keys';
 
 export interface EventRegistrationsListFilters {
@@ -12,7 +12,7 @@ export interface EventRegistrationsListFilters {
   limit?: number;
   category?: RegistrationCategory;
   status?: EventAllocationStatus;
-  attendanceType?: "visitor" | "getting_land";
+  attendanceType?: AttendanceType;
   pickupLocationId?: string;
   search?: string;
   [key: string]: unknown;

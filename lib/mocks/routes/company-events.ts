@@ -31,6 +31,7 @@ type MockCompanyEvent = {
   id: string;
   slug: string;
   open_registration: boolean;
+  registration_paused?: boolean;
   title: string;
   type: 'site_inspection' | 'allocation';
   asset_id: string;
@@ -151,6 +152,7 @@ const registrations: MockEventRegistration[] = [];
 let eventSeq = 0;
 let allocationSeq = 0;
 let registrationSeq = 0;
+let editedPickupSeq = 0;
 let seeded = false;
 
 function assetNameFor(assetId: string): string | null {
@@ -193,6 +195,7 @@ function publicEvent(e: MockCompanyEvent) {
     id: e.id,
     slug: e.slug,
     open_registration: e.open_registration,
+    registration_paused: e.registration_paused,
     title: e.title,
     type: e.type,
     asset_id: e.asset_id,
@@ -507,6 +510,65 @@ export const companyEventsRoutes: MockRoutes = {
   'GET /admin/company-events/:id': ({ params }) => {
     seedIfNeeded();
     return publicEvent(requireEvent(params.id));
+  },
+
+  'PATCH /admin/company-events/:id': ({ params, body: raw }) => {
+    seedIfNeeded();
+    const event = requireEvent(params.id);
+    if (event.status === 'closed') {
+      throw new MockHttpError(400, 'Reopen the event before editing it', 'EVENT_CLOSED');
+    }
+
+    const { pickup_locations: pickups, ...fields } = body<
+      Partial<Pick<MockCompanyEvent, 'title' | 'asset_id' | 'date' | 'time' | 'available_size' |
+        'size_unit' | 'open_registration' | 'registration_paused'>> & {
+        pickup_locations?: { id?: string; name: string; seat_limit?: number }[];
+      }
+    >(raw);
+
+    let assetName = event.asset_name;
+    if (fields.asset_id && fields.asset_id !== event.asset_id) {
+      if (allocations.some((row) => row.event_id === event.id && row.status !== 'cancelled')) {
+        throw new MockHttpError(400, 'This event already has allocations', 'ASSET_LOCKED');
+      }
+      const name = assetNameFor(fields.asset_id);
+      if (!name) throw new MockHttpError(404, 'Site not found', 'ASSET_NOT_FOUND');
+      assetName = name;
+    }
+    if (fields.available_size != null && fields.available_size < event.reserved_size) {
+      throw new MockHttpError(400, 'Available size cannot be below the reserved size', 'CAPACITY_BELOW_RESERVED');
+    }
+
+    let locations = event.pickup_locations;
+    if (pickups) {
+      if (pickups.length > 50) throw new MockHttpError(400, 'Add at most 50 pick-up locations', 'VALIDATION_ERROR');
+      const retained = new Set(pickups.map((pickup) => pickup.id));
+      const existing = new Set(locations.map((pickup) => pickup.id));
+      const eventRegistrations = registrations.filter((row) => row.event_id === event.id);
+      if (eventRegistrations.some((row) => existing.has(row.preferred_pickup_location_id)
+        && !retained.has(row.preferred_pickup_location_id))) {
+        throw new MockHttpError(400, 'A pick-up location is already in use', 'PICKUP_IN_USE');
+      }
+      locations = pickups.map(({ id, name, seat_limit }) => {
+        if (id && !existing.has(id)) throw new MockHttpError(400, 'Pick-up location not found', 'PICKUP_NOT_FOUND');
+        const seatsTaken = id ? eventRegistrations.filter(
+          (row) => row.preferred_pickup_location_id === id && row.status !== 'cancelled',
+        ).length : 0;
+        if (seat_limit != null && seat_limit < seatsTaken) {
+          throw new MockHttpError(400, 'Seat limit cannot be below seats taken', 'SEAT_LIMIT_BELOW_TAKEN');
+        }
+        return { id: id ?? `${event.id}-new-loc-${++editedPickupSeq}`, name, seat_limit: seat_limit ?? null };
+      });
+    }
+
+    const startsAt = resolveStartsAt(fields.date ?? event.date, fields.time ?? event.time);
+    Object.assign(event, fields, {
+      asset_name: assetName,
+      starts_at: startsAt,
+      pickup_locations: locations,
+      updatedAt: new Date().toISOString(),
+    });
+    return publicEvent(event);
   },
 
   'PATCH /admin/company-events/:id/status': ({ params, body: raw }) => {

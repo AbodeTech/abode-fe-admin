@@ -121,6 +121,7 @@ export function EventMetricsPanel({
 
   return (
     <div className="space-y-6">
+      <RegistrationsSection analytics={analytics} />
       <LandSection
         analytics={analytics}
         unit={unit}
@@ -343,8 +344,7 @@ function BusesSection({ analytics, unit }: { analytics: EventAnalytics; unit: st
   const buses = analytics.buses ?? [];
   return (
     <Section title="Buses" hint="Registered buyers and the visitors coming with them, by pickup point.">
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Figure label="Visitors" value={formatNumber(s?.visitors)} hint="Signed up through the public link" />
+      <div className="mb-4">
         <Figure
           label="Expected on the day"
           value={formatNumber(s?.expected)}
@@ -387,6 +387,144 @@ function BusesSection({ analytics, unit }: { analytics: EventAnalytics; unit: st
                 })}
             </tbody>
           </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * The registration story in one place, in order: how many we invited, how many registered in
+ * total, how many of those came from the invitations and how many through the public link, then
+ * who the public registrants are (caretaker first, then Associate Pro, then guest).
+ */
+function RegistrationsSection({ analytics }: { analytics: EventAnalytics }) {
+  const land = analytics.land;
+  const v = analytics.visitors;
+  const publicCount = v?.total ?? analytics.summary?.visitors ?? 0;
+  const movedOn = land?.moved_to_next.count ?? 0;
+  const invited = land ? land.invited.count + movedOn : null;
+  const fromInvite = land?.registered.count ?? null;
+  const totalRegistered = (fromInvite ?? 0) + publicCount;
+  const caretakers = analytics.summary?.caretakers;
+
+  const groups = v
+    ? [
+        { key: "caretaker", label: "Caretakers", value: v.caretakers.count, color: BLUE, hint: "Realtor of a buyer getting land here" },
+        { key: "pro", label: "Associate Pro", value: v.associate_pro, color: "#7c5cd6", hint: "Chose Associate Pro on the form" },
+        { key: "guest", label: "Guests", value: v.guests, color: SLATE, hint: "Everyone else" },
+      ]
+    : [];
+
+  return (
+    <Section title="Registrations" hint="Who we invited, who registered, and who came through the public link.">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Figure
+          label="1. Invited"
+          value={invited != null ? formatNumber(invited) : "—"}
+          hint={
+            invited == null
+              ? "No invitations"
+              : `Invitations, one per plot${movedOn ? ` · ${formatNumber(movedOn)} since moved to the next allocation` : ""}`
+          }
+        />
+        <Figure label="2. Total registered" value={formatNumber(totalRegistered)} hint="From the invitations and the public link" />
+        <Figure
+          label="3. From the invitations"
+          value={fromInvite != null ? formatNumber(fromInvite) : "—"}
+          hint={
+            fromInvite != null && invited
+              ? `${pct(fromInvite, invited)}% of invited · ${pct(fromInvite, totalRegistered)}% of registered · getting land`
+              : "Getting land"
+          }
+        />
+        <Figure
+          label="4. Public"
+          value={formatNumber(publicCount)}
+          hint={`${pct(publicCount, totalRegistered)}% of registered · caretakers and the public link, not getting land`}
+        />
+      </div>
+
+      {caretakers && caretakers.invited > 0 && (
+        <div className="mt-6 border-t border-slate-100 pt-4">
+          <h4 className="text-sm font-semibold text-slate-900">Caretaker invitations</h4>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Each buyer&apos;s referrer gets one personal link to come along. Registered caretakers are also counted in Public.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Figure label="Invited" value={formatNumber(caretakers.invited)} hint="Personal caretaker links sent" />
+            <Figure
+              label="Registered"
+              value={formatNumber(caretakers.registered)}
+              hint={`${pct(caretakers.registered, caretakers.invited)}% of invited caretakers`}
+            />
+            <Figure
+              label="Not registered"
+              value={formatNumber(caretakers.not_registered)}
+              hint={`${pct(caretakers.not_registered, caretakers.invited)}% · no reminders are sent to caretakers`}
+            />
+            <Figure
+              label="Checked in"
+              value={formatNumber(caretakers.checked_in)}
+              hint={`${pct(caretakers.checked_in, caretakers.registered)}% of registered caretakers`}
+            />
+          </div>
+        </div>
+      )}
+
+      {v && (
+        <div className="mt-6 border-t border-slate-100 pt-4">
+          <h4 className="text-sm font-semibold text-slate-900">5. Public, broken down</h4>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Each person counts once, in this order: a caretaker (the realtor of a buyer getting land) first, even if
+            they are also an Associate Pro; then Associate Pro; then guest.
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {groups.map((g) => (
+              <Figure key={g.key} label={g.label} value={formatNumber(g.value)} hint={`${pct(g.value, publicCount)}% of public · ${g.hint}`} />
+            ))}
+          </div>
+          <div className="mt-4 space-y-2">
+            <StackedBar total={publicCount} parts={groups.map((g) => ({ key: g.key, value: g.value, color: g.color, label: g.label }))} />
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+              {groups.map((g) => (
+                <span key={g.key} className="flex items-center gap-1.5">
+                  <Swatch color={g.color} />
+                  {g.label} {formatNumber(g.value)}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {v && v.caretakers.items.length > 0 && (
+        <div className="mt-5 overflow-x-auto border-t border-slate-100 pt-4">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
+                <th className="pb-2 font-medium">Caretaker</th>
+                <th className="pb-2 text-right font-medium">Their invited buyers</th>
+                <th className="pb-2 text-right font-medium">Of those, registered</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {v.caretakers.items.map((a, i) => (
+                <tr key={`${a.email ?? a.name}-${i}`}>
+                  <td className="py-2.5">
+                    <span className="block text-slate-900">{a.name || "—"}</span>
+                    {a.email && <span className="block text-xs text-slate-500">{a.email}</span>}
+                  </td>
+                  <td className="py-2.5 text-right tabular-nums text-slate-900">{formatNumber(a.buyers)}</td>
+                  <td className="py-2.5 text-right tabular-nums text-slate-700">{formatNumber(a.buyers_registered)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {v.caretakers.count > v.caretakers.items.length && (
+            <p className="mt-2 text-xs text-slate-500">
+              Showing {formatNumber(v.caretakers.items.length)} of {formatNumber(v.caretakers.count)}.
+            </p>
+          )}
         </div>
       )}
     </Section>

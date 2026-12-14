@@ -199,6 +199,24 @@ export const EventAllocationSchema = z.object({
     .object({ state: z.enum(['paid', 'partial', 'none']), paid_pct: z.number() })
     .nullable()
     .optional(),
+  /** Who referred this buyer on Abode; null when nobody did. */
+  referrer: z
+    .object({ name: z.string(), email: z.string().nullable(), phone: z.string().nullable() })
+    .nullable()
+    .optional(),
+  /** The land plan behind the invitation. `size` is per plot; total = size × no_of_units. */
+  plan: z
+    .object({
+      asset_type: z.string().nullable(),
+      start_date: z.string().nullable(),
+      size: z.number().nullable(),
+      no_of_units: z.number().nullable(),
+      status: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** Block and plot already given on the plan; empty until allocated on the ground. */
+  plots: z.array(z.object({ block: z.string(), plot: z.string() })).optional(),
 });
 export type EventAllocation = z.infer<typeof EventAllocationSchema>;
 
@@ -263,6 +281,7 @@ export const EventRegistrationRowSchema = z.object({
   registration_id: z.string(),
   allocation_id: z.string().nullable(),
   getting_land: z.boolean().optional(),
+  attending_as: z.enum(['getting_land', 'caretaker', 'associate_pro', 'guest']).optional(),
   status: EventAllocationStatusSchema.optional(),
   name: z.string(),
   phone: z.string(),
@@ -274,6 +293,17 @@ export const EventRegistrationRowSchema = z.object({
   /** Land reserved for this person at the event; null for visitors (no allocation). */
   size_reserved: z.number().nullable().optional(),
   size_unit: z.string().nullable().optional(),
+  /** Name on the land documents (from the plan's asset questions); null for visitors or when unset. */
+  name_on_document: z.string().nullable().optional(),
+  /** Development fee (levy) on the plan: paid of total. Null for visitors or a plan without one. */
+  dev_fee: z
+    .object({
+      paid: z.number(),
+      total: z.number(),
+      state: z.enum(["paid", "part_paid", "not_paid"]),
+    })
+    .nullable()
+    .optional(),
   /** Someone attending in the registrant's place, named on the registration form. */
   representative: EventRepresentativeSchema.nullable().optional(),
   checked_in_at: z.string().nullable().optional(),
@@ -329,6 +359,15 @@ export const EventAnalyticsSchema = z.object({
       checked_in: z.number(),
       confirmed: z.number(),
       no_show: z.number().nullable(),
+      /** Caretakers sent a personal invitation (0 for events before caretaker invitations). */
+      caretakers: z
+        .object({
+          invited: z.number(),
+          registered: z.number(),
+          not_registered: z.number(),
+          checked_in: z.number(),
+        })
+        .optional(),
     })
     .optional(),
   cancelled: z.number(),
@@ -429,5 +468,39 @@ export const EventAnalyticsSchema = z.object({
       confirmed: CountSizeSchema,
     })
     .optional(),
+  /**
+   * Who the visitors are, in order: caretakers (the realtor who brought one of the invited buyers
+   * to Abode), else an Associate Pro (from the form), else a guest.
+   */
+  visitors: z
+    .object({
+      total: z.number(),
+      caretakers: z.object({
+        count: z.number(),
+        items: z.array(
+          z.object({
+            name: z.string(),
+            email: z.string().nullable(),
+            buyers: z.number(),
+            buyers_registered: z.number(),
+          })
+        ),
+      }),
+      associate_pro: z.number(),
+      guests: z.number(),
+    })
+    .optional(),
 });
 export type EventAnalytics = z.infer<typeof EventAnalyticsSchema>;
+
+/** Who a registrant is attending as: getting land, else (visitors) caretaker, Associate Pro or guest. */
+export type AttendanceType = 'visitor' | 'getting_land' | 'caretaker' | 'associate_pro' | 'guest';
+export const ATTENDING_AS_LABELS: Record<'getting_land' | 'caretaker' | 'associate_pro' | 'guest', string> = {
+  getting_land: 'Getting land',
+  caretaker: 'Caretaker',
+  associate_pro: 'Associate Pro',
+  guest: 'Guest',
+};
+/** The label for a row; falls back to Getting land / Visitor for an older API without attending_as. */
+export const attendingAsLabel = (row: { attending_as?: keyof typeof ATTENDING_AS_LABELS; getting_land?: boolean }) =>
+  row.attending_as ? ATTENDING_AS_LABELS[row.attending_as] : row.getting_land ? 'Getting land' : 'Visitor';

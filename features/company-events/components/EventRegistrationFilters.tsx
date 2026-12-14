@@ -10,19 +10,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import type { EventAllocationStatus, PickupLocation, RegistrationCategory } from "../schemas/company-event.schema";
+import type { AttendanceType, EventAllocationStatus, PickupLocation, RegistrationCategory } from "../schemas/company-event.schema";
 
 interface EventRegistrationFiltersProps {
   search: string;
   category: RegistrationCategory | "all";
   status: EventAllocationStatus | "all";
-  attendanceType: "all" | "visitor" | "getting_land";
+  attendanceType: "all" | AttendanceType;
   pickupLocationId: string;
   pickupLocations: PickupLocation[];
   onSearchChange: (value: string) => void;
   onCategoryChange: (value: RegistrationCategory | "all") => void;
   onStatusChange: (value: EventAllocationStatus | "all") => void;
-  onAttendanceTypeChange: (value: "all" | "visitor" | "getting_land") => void;
+  onAttendanceTypeChange: (value: "all" | AttendanceType) => void;
   onPickupChange: (value: string) => void;
 }
 
@@ -72,12 +72,15 @@ export function EventRegistrationFilters({
 
       <div className="min-w-0 space-y-2">
         <Label className="text-sm text-muted-foreground">Attending as</Label>
-        <Select value={attendanceType} onValueChange={(value) => onAttendanceTypeChange(value as "all" | "visitor" | "getting_land")}>
+        <Select value={attendanceType} onValueChange={(value) => onAttendanceTypeChange(value as "all" | AttendanceType)}>
           <SelectTrigger className="h-10 w-full min-w-0 sm:h-9"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Everyone</SelectItem>
-            <SelectItem value="visitor">Visitors</SelectItem>
             <SelectItem value="getting_land">Getting land</SelectItem>
+            <SelectItem value="visitor">All visitors</SelectItem>
+            <SelectItem value="caretaker">Caretakers</SelectItem>
+            <SelectItem value="associate_pro">Associate Pro</SelectItem>
+            <SelectItem value="guest">Guests</SelectItem>
           </SelectContent>
         </Select>
       </div>
