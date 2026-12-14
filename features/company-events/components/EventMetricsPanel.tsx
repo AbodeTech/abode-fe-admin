@@ -406,6 +406,7 @@ function RegistrationsSection({ analytics }: { analytics: EventAnalytics }) {
   const invited = land ? land.invited.count + movedOn : null;
   const fromInvite = land?.registered.count ?? null;
   const totalRegistered = (fromInvite ?? 0) + publicCount;
+  const caretakers = analytics.summary?.caretakers;
 
   const groups = v
     ? [
@@ -440,9 +441,36 @@ function RegistrationsSection({ analytics }: { analytics: EventAnalytics }) {
         <Figure
           label="4. Public"
           value={formatNumber(publicCount)}
-          hint={`${pct(publicCount, totalRegistered)}% of registered · signed up through the public link`}
+          hint={`${pct(publicCount, totalRegistered)}% of registered · caretakers and the public link, not getting land`}
         />
       </div>
+
+      {caretakers && caretakers.invited > 0 && (
+        <div className="mt-6 border-t border-slate-100 pt-4">
+          <h4 className="text-sm font-semibold text-slate-900">Caretaker invitations</h4>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Each buyer&apos;s referrer gets one personal link to come along. Registered caretakers are also counted in Public.
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Figure label="Invited" value={formatNumber(caretakers.invited)} hint="Personal caretaker links sent" />
+            <Figure
+              label="Registered"
+              value={formatNumber(caretakers.registered)}
+              hint={`${pct(caretakers.registered, caretakers.invited)}% of invited caretakers`}
+            />
+            <Figure
+              label="Not registered"
+              value={formatNumber(caretakers.not_registered)}
+              hint={`${pct(caretakers.not_registered, caretakers.invited)}% · no reminders are sent to caretakers`}
+            />
+            <Figure
+              label="Checked in"
+              value={formatNumber(caretakers.checked_in)}
+              hint={`${pct(caretakers.checked_in, caretakers.registered)}% of registered caretakers`}
+            />
+          </div>
+        </div>
+      )}
 
       {v && (
         <div className="mt-6 border-t border-slate-100 pt-4">

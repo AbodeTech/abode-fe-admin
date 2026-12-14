@@ -359,6 +359,15 @@ export const EventAnalyticsSchema = z.object({
       checked_in: z.number(),
       confirmed: z.number(),
       no_show: z.number().nullable(),
+      /** Caretakers sent a personal invitation (0 for events before caretaker invitations). */
+      caretakers: z
+        .object({
+          invited: z.number(),
+          registered: z.number(),
+          not_registered: z.number(),
+          checked_in: z.number(),
+        })
+        .optional(),
     })
     .optional(),
   cancelled: z.number(),
