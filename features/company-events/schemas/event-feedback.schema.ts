@@ -13,15 +13,15 @@ export const FEEDBACK_RESPONDENT_OPTIONS = [
 export type FeedbackRespondent = (typeof FEEDBACK_RESPONDENT_OPTIONS)[number]['value'];
 
 export const FEEDBACK_ATTENDED_BEFORE_OPTIONS = [
-  { value: 'first_time', label: 'No, this was my very first allocation event' },
+  { value: 'first_time', label: 'No, this was my very first allocation event with Abode or any other company' },
   { value: 'not_first', label: "Yes, this wasn't my first time" },
-  { value: 'other', label: 'Other' },
+  { value: 'other', label: 'Other:' },
 ] as const;
 
 export const FEEDBACK_ORGANISATION_OPTIONS = [
-  { value: 'very_organized', label: 'Very organised' },
-  { value: 'organized', label: 'Organised' },
-  { value: 'very_disorganized', label: 'Very disorganised' },
+  { value: 'very_organized', label: 'Very organized' },
+  { value: 'organized', label: 'Organized' },
+  { value: 'very_disorganized', label: 'Very disorganized' },
 ] as const;
 
 export const FEEDBACK_SATISFACTION_OPTIONS = [
