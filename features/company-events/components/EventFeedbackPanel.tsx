@@ -48,6 +48,7 @@ import {
   useEventFeedbackSummary,
   useSendEventFeedback,
 } from "../hooks/use-event-feedback";
+import { EventFeedbackInsights } from "./EventFeedbackInsights";
 
 const formatNumber = (value?: number | null) => new Intl.NumberFormat("en-NG").format(value ?? 0);
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -418,6 +419,8 @@ export function EventFeedbackPanel({ eventId, canManage }: { eventId: string; ca
           </Button>
         </div>
       </div>
+
+      <EventFeedbackInsights eventId={eventId} responses={summaryLoading ? undefined : summary?.responses ?? 0} />
 
       {summaryLoading ? (
         <Skeleton className="h-28 w-full rounded-2xl" />

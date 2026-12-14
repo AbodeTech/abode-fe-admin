@@ -8,6 +8,7 @@ import { isMockApiEnabled } from '@/lib/mocks/config';
 
 import {
   EmailFeedbackReportResultSchema,
+  EventFeedbackInsightsSchema,
   EventFeedbackRowSchema,
   EventFeedbackSummarySchema,
   SendEventFeedbackResultSchema,
@@ -22,6 +23,18 @@ export const useEventFeedbackSummary = (eventId: string | undefined) =>
   useQuery({
     queryKey: companyEventKeys.feedbackSummary(eventId ?? ''),
     queryFn: () => apiGet(`/admin/company-events/${eventId}/feedback/summary`, EventFeedbackSummarySchema),
+    enabled: !!eventId,
+  });
+
+/**
+ * `GET /admin/company-events/:id/feedback/insights` (view_company_events): what stands out, the
+ * comparison with past allocations, turnout, pickups, group differences, follow-ups and themes.
+ * Lives under the feedback key, so sending the form refetches it.
+ */
+export const useEventFeedbackInsights = (eventId: string | undefined) =>
+  useQuery({
+    queryKey: companyEventKeys.feedbackInsights(eventId ?? ''),
+    queryFn: () => apiGet(`/admin/company-events/${eventId}/feedback/insights`, EventFeedbackInsightsSchema),
     enabled: !!eventId,
   });
 

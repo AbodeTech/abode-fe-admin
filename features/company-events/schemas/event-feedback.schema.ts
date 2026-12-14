@@ -148,3 +148,94 @@ export type EventFeedbackRow = z.infer<typeof EventFeedbackRowSchema>;
 
 export const SendEventFeedbackResultSchema = z.looseObject({ sent: z.number() });
 export const EmailFeedbackReportResultSchema = z.looseObject({ sent: z.array(z.string()) });
+
+/* -------------------- insights -------------------- */
+
+const MetricKindSchema = z.enum(['share', 'rating']);
+const ThemeSchema = z.object({ name: z.string(), count: z.number(), quotes: z.array(z.string()).optional().default([]) });
+export type FeedbackTheme = z.infer<typeof ThemeSchema>;
+
+/** `GET /admin/company-events/:id/feedback/insights`. Shares are 0..1; ratings are out of 4. */
+export const EventFeedbackInsightsSchema = z.object({
+  headline: z.array(z.string()).optional().default([]),
+  low_response: z.boolean().optional().default(false),
+  comparison: z
+    .object({
+      rows: z.array(
+        z.object({
+          label: z.string(),
+          kind: MetricKindSchema,
+          current: z.number().nullable(),
+          last: z.number().nullable(),
+          average: z.number().nullable(),
+        })
+      ),
+      last: z.looseObject({ title: z.string(), date: z.string() }).nullable(),
+      past_count: z.number(),
+    })
+    .optional()
+    .default({ rows: [], last: null, past_count: 0 }),
+  turnout: z
+    .array(
+      z.object({
+        role: z.string(),
+        registered: z.number(),
+        checked_in: z.number(),
+        no_show: z.number(),
+        show_rate: z.number().nullable(),
+        never_registered: z.number(),
+      })
+    )
+    .optional()
+    .default([]),
+  pickups: z
+    .array(
+      z.object({
+        name: z.string(),
+        registered: z.number(),
+        checked_in: z.number(),
+        no_show_rate: z.number().nullable(),
+        transport_average: z.number().nullable(),
+        transport_poor: z.number(),
+        transport_rated: z.number(),
+      })
+    )
+    .optional()
+    .default([]),
+  differences: z
+    .array(
+      z.object({
+        split: z.string(),
+        measure: z.string(),
+        kind: MetricKindSchema,
+        a: z.object({ label: z.string(), value: z.number(), n: z.number() }),
+        b: z.object({ label: z.string(), value: z.number(), n: z.number() }),
+      })
+    )
+    .optional()
+    .default([]),
+  follow_ups: z
+    .array(
+      z.object({
+        name: z.string(),
+        email: z.string(),
+        phone: z.string().nullable(),
+        role: z.string().nullable(),
+        respondent: z.string(),
+        reasons: z.array(z.string()),
+        comment: z.string().nullable(),
+      })
+    )
+    .optional()
+    .default([]),
+  themes: z
+    .object({
+      liked: z.array(ThemeSchema).optional().default([]),
+      improve: z.array(ThemeSchema).optional().default([]),
+      summary: z.string().nullable().optional().default(null),
+      source: z.enum(['ai', 'keywords']),
+    })
+    .optional()
+    .default({ liked: [], improve: [], summary: null, source: 'keywords' }),
+});
+export type EventFeedbackInsights = z.infer<typeof EventFeedbackInsightsSchema>;
