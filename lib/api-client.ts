@@ -37,29 +37,54 @@ export const apiClient = axios.create({
   },
 });
 
-apiClient.interceptors.request.use((config) => {
+apiClient.interceptors.request.use(async (config) => {
   // An explicit per-request token (RequestConfig.token) wins. The password
   // recovery flow runs logged-out and carries its own scoped bearer token.
   if (config.headers.Authorization) return config;
 
-  const token = getAccessToken();
+  const path = config.url ?? '';
+  const token = NO_EARLY_REFRESH_PATHS.some((p) => path.includes(p))
+    ? getAccessToken()
+    : await freshAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
-/* -------------------- refresh, single-flight -------------------- */
+/* -------------------- refresh, single-flight across tabs -------------------- */
 
 const REFRESH_PATH = '/auth/refresh';
 const ADMIN_LOGIN_PATH = '/auth/admin/login';
+const LOGOUT_PATH = '/auth/logout';
+
+/**
+ * Sent without refreshing first. Neither needs an access token, and logout
+ * carries the refresh token in its body — read by use-logout BEFORE the
+ * request — so rotating it here would revoke nothing.
+ */
+const NO_EARLY_REFRESH_PATHS = [ADMIN_LOGIN_PATH, LOGOUT_PATH];
+
+/** Refresh this long before the access token expires, not after it 401s. */
+const EXPIRY_MARGIN_MS = 60_000;
+
+/** One name for every tab of this origin — see refreshSession. */
+const SESSION_LOCK = 'abode-admin-session-refresh';
 
 type RetryableConfig = InternalAxiosRequestConfig & {
   /** Set once a request has already been retried with a refreshed token. */
   _retried?: boolean;
   /** Set when the caller supplied its own token — refreshing it is meaningless. */
   _noRefresh?: boolean;
+  /** Set once retried with a token another tab stored. It may still refresh after. */
+  _resynced?: boolean;
 };
+
+/**
+ * The server refused the refresh token: the session is over. Anything else a
+ * refresh can throw (429, 5xx, network, timeout) leaves the session intact.
+ */
+class SessionEndedError extends Error {}
 
 /**
  * Bare client for the refresh call itself. It must NOT carry the interceptors
@@ -86,28 +111,60 @@ function endSession(): void {
   }
 }
 
+/** Runs `fn` while holding a lock that every tab of this origin shares. */
+function withSessionLock<T>(fn: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    // The DOM typings give Promise<Promise<T>>; a promise of a promise settles flat.
+    return navigator.locks.request(SESSION_LOCK, fn) as unknown as Promise<T>;
+  }
+  // No Web Locks (pre-2022 browsers): in-tab single-flight only.
+  return fn();
+}
+
 /**
  * Trade the refresh token for a fresh pair, returning the new access token.
  *
  * The BE rotates refresh tokens — redeeming one burns it and issues a
- * replacement. So concurrent 401s MUST share a single in-flight call. Without
- * this lock, a page that fires five queries would send five refreshes with the
- * same token: the first succeeds, the other four hit "Invalid or expired
- * session", and the admin is logged out anyway.
+ * replacement, with no grace window. So every refresh in the BROWSER must be
+ * serialized, not just every refresh in this tab:
+ *
+ *  - In-tab, concurrent callers share `refreshPromise`. Without it a page that
+ *    fires five queries would send five refreshes with the same token.
+ *  - Across tabs, the Web Lock queues them. The tabs share cookies but not
+ *    this module, and without it two tabs waking together both redeem the same
+ *    token: one gets 401 and its teardown wipes the cookies the other just
+ *    wrote, or the BE's non-atomic rotate answers both with 200 and hands one
+ *    tab a token that is already dead. Both were reproduced against staging.
+ *
+ * `seenRefreshToken` is the token the caller saw when it decided to refresh.
+ * If the cookie no longer holds it by the time we get the lock, another tab
+ * already rotated the pair, and its tokens are ours too.
  */
-function refreshSession(): Promise<string> {
+function refreshSession(seenRefreshToken: string | null): Promise<string> {
   if (refreshPromise) return refreshPromise;
 
-  refreshPromise = (async () => {
+  refreshPromise = withSessionLock(async () => {
     const refreshToken = getRefreshToken();
-    if (!refreshToken) throw new Error('No refresh token stored');
+    if (!refreshToken) throw new SessionEndedError('No refresh token stored');
 
-    const res = await refreshClient.post(REFRESH_PATH, { refreshToken });
-    const tokens = unwrap(RefreshResultSchema, res.data).data;
+    if (seenRefreshToken && refreshToken !== seenRefreshToken) {
+      const access = getAccessToken();
+      if (access) return access;
+    }
 
-    setSessionCookies(tokens);
-    return tokens.accessToken;
-  })();
+    try {
+      const res = await refreshClient.post(REFRESH_PATH, { refreshToken });
+      const tokens = unwrap(RefreshResultSchema, res.data).data;
+      // Written before the lock is released, so the next tab in line sees them.
+      setSessionCookies(tokens);
+      return tokens.accessToken;
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
+        throw new SessionEndedError('Refresh token rejected');
+      }
+      throw err;
+    }
+  });
 
   // Clear the slot regardless of outcome so a later 401 can try again.
   void refreshPromise.catch(() => undefined).finally(() => {
@@ -115,6 +172,53 @@ function refreshSession(): Promise<string> {
   });
 
   return refreshPromise;
+}
+
+/** The token's `exp` in ms — read only to time a refresh, never trusted for anything else. */
+function accessTokenExpiresAt(token: string): number | null {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const payload = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+const expiresSoon = (token: string): boolean => {
+  const exp = accessTokenExpiresAt(token);
+  return exp !== null && exp - Date.now() <= EXPIRY_MARGIN_MS;
+};
+
+/**
+ * Set when a token this tab was just issued already looks expired — the
+ * device clock is ahead of the server's. Early refresh would then fire before
+ * every request, so this tab falls back to refreshing on 401 only.
+ */
+let clockUntrusted = false;
+
+/**
+ * The access token to send, refreshed first when it is within a minute of
+ * expiring. Requests then never carry an expired token, so an expiry is one
+ * quiet refresh instead of a burst of 401s. The 401 path in the response
+ * interceptor stays as the fallback (asleep laptop, a skewed clock).
+ */
+async function freshAccessToken(): Promise<string | null> {
+  const token = getAccessToken();
+  if (!token || clockUntrusted || !expiresSoon(token)) return token;
+
+  try {
+    const next = await refreshSession(getRefreshToken());
+    if (expiresSoon(next)) clockUntrusted = true;
+    return next;
+  } catch (err) {
+    if (err instanceof SessionEndedError) {
+      endSession();
+      throw err;
+    }
+    // A refresh hiccup: send what we have and let the 401 path retry.
+    return token;
+  }
 }
 
 /**
@@ -155,13 +259,24 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // Sent before another tab (or an earlier refresh here) stored a new pair:
+    // retry with it before spending the refresh token again.
+    const current = getAccessToken();
+    if (!original._resynced && current && original.headers.Authorization !== `Bearer ${current}`) {
+      original._resynced = true;
+      original.headers.Authorization = `Bearer ${current}`;
+      return apiClient.request(original);
+    }
+
     try {
-      const accessToken = await refreshSession();
+      const accessToken = await refreshSession(getRefreshToken());
       original._retried = true;
       original.headers.Authorization = `Bearer ${accessToken}`;
       return await apiClient.request(original);
-    } catch {
-      endSession();
+    } catch (err) {
+      // Only a refused refresh token ends the session. A 429, 5xx or network
+      // failure fails this request alone; React Query retries it.
+      if (err instanceof SessionEndedError) endSession();
       return Promise.reject(error);
     }
   }
