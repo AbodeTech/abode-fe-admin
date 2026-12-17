@@ -10,7 +10,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SetCSManagerTargetForm } from "./SetCSManagerTargetForm";
 import { useCSManagerTargets } from "../hooks/use-cs-manager-targets";
 import type { CSManagerTarget } from "../schemas/cs-manager.schema";
@@ -75,7 +74,8 @@ export function ManageCSTargetsDialog({ open, onOpenChange, managerId, managerNa
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 -mx-6 px-6">
+        {/* min-h-0 lets this shrink inside the 90vh dialog so it scrolls instead of clipping the form. */}
+        <div className="flex-1 min-h-0 overflow-y-auto -mx-6 px-6">
           <div className="space-y-6 py-2">
             {isLoading ? (
               <div className="flex items-center justify-center py-10 text-sm text-gray-500">
@@ -159,7 +159,7 @@ export function ManageCSTargetsDialog({ open, onOpenChange, managerId, managerNa
               </>
             )}
           </div>
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   );
