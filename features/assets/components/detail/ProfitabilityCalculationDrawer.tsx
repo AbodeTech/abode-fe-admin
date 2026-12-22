@@ -30,9 +30,9 @@ const productName = (offerType: string) => OFFER_TYPE_LABELS[offerType as OfferT
 
 /** How a shared cost was divided, as the end of the sentence "Split …". */
 const SPLIT_PHRASES: Record<AllocationBasis, string> = {
-  total_sqm: "by total sqm",
-  saleable_sqm: "by saleable sqm",
-  product_sqm: "by each product's sqm",
+  total_sqm: "by share of the whole estate (roads and unassigned land keep their share)",
+  saleable_sqm: "by land given to each product",
+  product_sqm: "by land given to each product",
   sqm_sold: "by sqm sold",
   revenue: "by revenue",
   units: "by units",
@@ -247,7 +247,43 @@ export function ProfitabilityCalculationDrawer({ assetId, open, onOpenChange }: 
           ) : (
             <>
               <div className="overflow-hidden rounded-lg border">
-                <SumLine label="Forecast revenue" hint="The sold value of every sale" value={formatNaira(totals.revenue)} />
+                <SumLine label="Revenue" hint="The sold value of every sale" value={formatNaira(totals.revenue)} />
+                <SumLine
+                  sign="−"
+                  label="Land cost of what sold"
+                  hint={
+                    totals.land_cost_per_sqm != null
+                      ? `${formatNaira(totals.land_cost_per_sqm)} per sqm × sqm sold`
+                      : "Acquisition, development and documentation, by the sqm sold"
+                  }
+                  value={formatNaira(totals.matched_land_cost)}
+                />
+                <SumLine
+                  sign="−"
+                  label="Commission & selling"
+                  hint="Charged in full"
+                  value={formatNaira(totals.cost_of_sale)}
+                />
+                <SumLine sign="−" label="OPEX" hint="Charged in full" value={formatNaira(totals.allocated_opex)} />
+                <SumLine
+                  sign="="
+                  label="Profit on land sold"
+                  hint={
+                    totals.margin_on_sales_pct == null
+                      ? "No revenue yet, so there is no margin"
+                      : `${totals.margin_on_sales_pct.toFixed(1)}% margin · ${formatNaira(totals.cost_in_unsold_land)} of land cost is still in unsold land`
+                  }
+                  value={formatNaira(totals.net_profit_on_sales)}
+                  valueClass={totals.net_profit_on_sales >= 0 ? "text-emerald-600" : "text-rose-600"}
+                  total
+                />
+              </div>
+
+              <p className="text-xs font-medium text-muted-foreground">
+                Cash position to date — every cost so far against sales so far
+              </p>
+              <div className="overflow-hidden rounded-lg border">
+                <SumLine label="Revenue" hint="The sold value of every sale" value={formatNaira(totals.revenue)} />
                 <SumLine
                   sign="−"
                   label="Direct cost"
@@ -260,9 +296,17 @@ export function ProfitabilityCalculationDrawer({ assetId, open, onOpenChange }: 
                   hint="Costs split across several products"
                   value={formatNaira(breakdown.sharedTotal)}
                 />
+                {totals.unassigned_land_cost && totals.unassigned_land_cost.amount > 0 ? (
+                  <SumLine
+                    sign="−"
+                    label="Kept with roads & unassigned land"
+                    hint="Whole-estate costs' share not charged to products"
+                    value={formatNaira(totals.unassigned_land_cost.amount)}
+                  />
+                ) : null}
                 <SumLine
                   sign="="
-                  label="Gross profit"
+                  label="Net position to date"
                   hint={
                     totals.margin_pct == null
                       ? "No revenue yet, so there is no margin"

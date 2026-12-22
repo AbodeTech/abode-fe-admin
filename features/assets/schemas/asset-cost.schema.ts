@@ -81,9 +81,9 @@ export const AllocationBasisSchema = z.enum(ALLOCATION_BASES);
 export type AllocationBasis = z.infer<typeof AllocationBasisSchema>;
 
 export const ALLOCATION_BASIS_LABELS: Record<AllocationBasis, string> = {
-  total_sqm: "By total sqm",
-  saleable_sqm: "By saleable sqm",
-  product_sqm: "By product sqm",
+  total_sqm: "By share of the whole estate (roads and unassigned land keep their share)",
+  saleable_sqm: "By land given to each product (same as below)",
+  product_sqm: "By land given to each product",
   sqm_sold: "By sqm sold",
   revenue: "By revenue",
   units: "By units",

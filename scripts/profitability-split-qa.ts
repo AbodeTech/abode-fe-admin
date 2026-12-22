@@ -54,6 +54,7 @@ function cost(overrides: Partial<DrillDownCostRow>): DrillDownCostRow {
     included_products: [],
     excluded_products: [],
     shares: [],
+    unassigned_amount: 0,
     counted: true,
     warning: null,
     ...overrides,

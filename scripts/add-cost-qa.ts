@@ -72,7 +72,7 @@ function form(overrides: Partial<AddCostFormValues>): AddCostFormValues {
     new_item_name: 'QA item',
     new_item_group: 'development',
     scope: SHARED_SCOPE,
-    allocation_basis: 'saleable_sqm',
+    allocation_basis: 'product_sqm',
     title: 'QA cost',
     effective_date: '2026-10-01',
     amount: 1_000_000,
@@ -106,7 +106,7 @@ async function main() {
   results.push(
     await run('AC-plan-for-a-new-shared-item', () => {
       const plan = planFor(form({}), [], true);
-      assert(plan.newItem?.is_shared === true && plan.newItem.allocation_basis === 'saleable_sqm', 'item should be shared, split by saleable sqm');
+      assert(plan.newItem?.is_shared === true && plan.newItem.allocation_basis === 'product_sqm', 'item should be shared, split by product land');
       assert(plan.existingItemId === null, 'there is no existing item');
       assert(plan.record.product === undefined, 'a shared cost is booked to no single product');
       assert(plan.approve === true, 'Add cost should approve');
@@ -151,7 +151,7 @@ async function main() {
       const items = await listItems();
       assert(items.length === before + 1, 'exactly one cost item should be created');
       const item = items.find((i) => i.name === 'QA shared drainage');
-      assert(item?.is_shared && item.allocation_basis === 'saleable_sqm' && !item.needs_allocation_rule, 'the item should be shared with its split rule set');
+      assert(item?.is_shared && item.allocation_basis === 'product_sqm' && !item.needs_allocation_rule, 'the item should be shared with its split rule set');
 
       const saved = await getRecord(record.obligation.id);
       assert(saved.events.length === 1 && saved.events[0].status === 'approved', 'the entry should be approved');

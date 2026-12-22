@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { OfferTypeSchema } from './asset.schema';
 import { AllocationBasisSchema, CostGroupSchema } from './asset-cost.schema';
-import { ScopeResultSchema } from './estate-profitability.schema';
+import { ScopeResultSchema, UnassignedLandCostSchema } from './estate-profitability.schema';
 
 /* ============================================================
  * GET /admin/assets/:assetId/profitability/drill-down — "show your work"
@@ -37,6 +37,8 @@ export const DrillDownCostRowSchema = z.object({
   included_products: z.array(z.string()).default([]),
   excluded_products: z.array(z.string()).default([]),
   shares: z.array(DrillDownCostShareSchema).default([]),
+  /** The part of a whole-estate split left with roads and unassigned land. */
+  unassigned_amount: z.number().default(0),
   counted: z.boolean(),
   warning: z.string().nullable(),
 });
@@ -46,14 +48,18 @@ export const ProfitabilityDrillDownSchema = z.object({
   asset: z.object({ id: z.string(), name: z.string() }),
   revenue_rows: z.array(DrillDownRevenueRowSchema).default([]),
   cost_rows: z.array(DrillDownCostRowSchema).default([]),
-  formula: z.object({
-    gross_profit: z.string(),
-    net_profit: z.string(),
-    margin_pct: z.string(),
-    cost_per_total_sqm: z.string(),
-    cost_per_saleable_sqm: z.string(),
+  formula: z
+    .object({
+      gross_profit: z.string(),
+      net_profit: z.string(),
+      margin_pct: z.string(),
+      cost_per_total_sqm: z.string(),
+      cost_per_saleable_sqm: z.string(),
+    })
+    .catchall(z.string()),
+  subtotals: ScopeResultSchema.extend({
+    unassigned_land_cost: UnassignedLandCostSchema.nullable().default(null),
   }),
-  subtotals: ScopeResultSchema,
   as_of: z.string(),
   complete: z.boolean(),
   warnings: z.array(z.string()).default([]),

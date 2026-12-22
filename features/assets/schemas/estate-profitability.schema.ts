@@ -29,10 +29,48 @@ export const ScopeResultSchema = z.object({
   sqm: z.number(),
   cost_per_total_sqm: z.number().nullable(),
   cost_per_saleable_sqm: z.number().nullable(),
+  /*
+   * Profit on land sold (decision 2026-12-22). Land costs (acquisition,
+   * development, documentation) are charged by the sqm sold; commission and
+   * OPEX in full. Defaults keep older API responses parsing.
+   */
+  land_cost: z.number().default(0),
+  cost_of_sale: z.number().default(0),
+  land_cost_per_sqm: z.number().nullable().default(null),
+  matched_land_cost: z.number().default(0),
+  matched_direct_cost: z.number().default(0),
+  gross_profit_on_sales: z.number().default(0),
+  net_profit_on_sales: z.number().default(0),
+  margin_on_sales_pct: z.number().nullable().default(null),
+  cost_in_unsold_land: z.number().default(0),
+  forecast: z
+    .object({
+      forecast: z.literal(true),
+      unsold_sqm: z.number(),
+      unsold_revenue: z.number(),
+      total_revenue: z.number(),
+      total_cost: z.number(),
+      net_profit: z.number(),
+      margin_pct: z.number().nullable(),
+      warnings: z.array(z.string()).default([]),
+    })
+    .nullable()
+    .default(null),
   complete: z.boolean(),
   warnings: z.array(z.string()).default([]),
 });
 export type ScopeResult = z.infer<typeof ScopeResultSchema>;
+export type SoldOutForecast = NonNullable<ScopeResult["forecast"]>;
+
+/** Whole-estate costs' share for roads and land given to no product. */
+export const UnassignedLandCostSchema = z.object({
+  amount: z.number(),
+  roads_sqm: z.number(),
+  idle_sqm: z.number(),
+  roads_amount: z.number(),
+  idle_amount: z.number(),
+});
+export type UnassignedLandCost = z.infer<typeof UnassignedLandCostSchema>;
 
 export const ProfitabilityByProductRowSchema = ScopeResultSchema.extend({
   offer_type: OfferTypeSchema,
@@ -57,8 +95,12 @@ export type CommissionSummary = z.infer<typeof CommissionSummarySchema>;
 export const EstateProfitabilitySchema = z.object({
   asset: z.object({ id: z.string(), name: z.string() }),
   total_land_sqm: z.number().nullable(),
+  /** Land given to active products (not total minus roads). */
   saleable_sqm: z.number().nullable(),
+  non_saleable_sqm: z.number().default(0),
   summary: ScopeResultSchema,
+  unassigned_land_cost: UnassignedLandCostSchema.nullable().default(null),
+  forecast_warnings: z.array(z.string()).default([]),
   by_product: z.array(ProfitabilityByProductRowSchema).default([]),
   by_size: z.array(ProfitabilityBySizeRowSchema).default([]),
   as_of: z.string(),

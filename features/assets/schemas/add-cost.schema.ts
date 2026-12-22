@@ -43,7 +43,7 @@ export const SHARED_SCOPE = 'shared';
  * the scope), so they are not offered here.
  */
 export const NEW_ITEM_BASES = [
-  'saleable_sqm',
+  // `saleable_sqm` splits exactly like `product_sqm`, so new items aren't offered both.
   'product_sqm',
   'total_sqm',
   'sqm_sold',
