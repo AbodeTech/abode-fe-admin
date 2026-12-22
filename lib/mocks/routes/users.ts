@@ -1,4 +1,5 @@
-import type { MockRoutes } from '../router';
+import { MockHttpError, type MockRoutes } from '../router';
+import { requireMockPermission } from './auth';
 import { PEOPLE, matchesPersonSearch } from './people';
 import { paged } from './util';
 
@@ -42,6 +43,7 @@ function toRow(person: (typeof PEOPLE)[number], index: number) {
 }
 
 const ROWS = PEOPLE.map(toRow);
+const pendingUsers = new Set<string>();
 
 function lifetime(value: number) {
   return { value };
@@ -56,6 +58,38 @@ function labelCounts(entries: Array<[string, number]>) {
 }
 
 export const userRoutes: MockRoutes = {
+  'POST /admin/users': ({ body }) => {
+    requireMockPermission('create_user', 'You cannot register customers');
+    const { firstName, lastName, email, phoneNumber, userName, referralCode, howYouHearAboutUs } =
+      body as Record<string, string>;
+    if (PEOPLE.some(p => p.email.toLowerCase() === email.toLowerCase() ||
+      p.userName.toLowerCase() === userName.toLowerCase() || p.phoneNumber === phoneNumber)) {
+      throw new MockHttpError(409, 'Email, phone number or username already taken');
+    }
+    const referrer = PEOPLE.find(p => p.userName.toLowerCase() === referralCode?.toLowerCase());
+    if (referralCode && !referrer) throw new MockHttpError(400, 'Referrer not found', 'REFERRAL_USER_NOT_FOUND');
+    const id = crypto.randomUUID().replaceAll('-', '').slice(0, 24);
+    const person = { _id: id, firstName, lastName, email, userName, phoneNumber, referral_status: 'user' };
+    PEOPLE.push(person);
+    pendingUsers.add(id);
+    ROWS.unshift({
+      ...toRow(person, 0), created_at: new Date().toISOString(), networth: 0,
+      is_suspended: false, wallet_suspended: false, how_you_heard: howYouHearAboutUs ?? '',
+      has_referral: Boolean(referrer),
+      referrer: referrer ? {
+        id: referrer._id, first_name: referrer.firstName, last_name: referrer.lastName, email: referrer.email,
+      } : null,
+    });
+    return {
+      user: { id, firstName, lastName, email, userName, verified: false },
+      invitationStatus: email.endsWith('+fail@example.com') ? 'failed' : 'queued',
+    };
+  },
+  'POST /admin/users/:id/resend-activation': ({ params }) => {
+    requireMockPermission('create_user', 'You cannot resend activation emails');
+    if (!pendingUsers.has(params.id)) throw new MockHttpError(409, 'No pending staff invitation for this user');
+    return { invitationStatus: 'queued' };
+  },
   'GET /admin/users': ({ query }) => {
     const search = typeof query.search === 'string' ? query.search : '';
     let matched = ROWS.filter((row) => {
@@ -489,7 +523,7 @@ export const userRoutes: MockRoutes = {
     new_users: period(12, 8.5),
     new_associates: period(4, -2),
     new_associate_pros: period(2, 10),
-    total_users: lifetime(128),
+    total_users: lifetime(128 + pendingUsers.size),
     total_associates: lifetime(40),
     total_associate_pros: lifetime(18),
     active_associates: lifetime(22),

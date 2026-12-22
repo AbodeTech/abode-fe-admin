@@ -44,6 +44,7 @@ export const ADMIN_PERMISSIONS = [
   'bypass_email_rate_limit',
 
   'view_users',
+  'create_user',
   'view_user_analytics',
 
   'view_admin',
