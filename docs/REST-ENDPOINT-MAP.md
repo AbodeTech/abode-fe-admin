@@ -86,7 +86,7 @@ middleware verify rather than trust a cookie), `POST /auth/admin/logout-all`.
 | `GetSuspendedPaymentPlans` | `GET /acquisitions` | ⚠️ adapt | Admin acquisitions list; filter to suspended. |
 | `GetSuspendedPaymentPlansSummary` | — | 🚧 provisional | `GET /acquisitions/summary`. No BE aggregate. |
 | `Metrics`, `GetUserAnalytics` | — | 🚧 provisional | `GET /admin/users/metrics`. No BE. |
-| `AdminSignupUser` | `POST /auth/signup` | ⚠️ adapt | Admin-created user; BE has no admin-side create. |
+| `AdminSignupUser` | `POST /admin/users` | Migrated | Requires `create_user`. Resend via `POST /admin/users/:id/resend-activation`. |
 | `EditUserWalletDetailsByAdmin`, `EditWalletCommission` | — | 🚧 provisional | `PATCH /admin/users/:id/wallet`. No BE. |
 | `UpdateUserTin`, `ClearUserTin` | `PATCH /admin/users/:id` | ⚠️ adapt | Fold into the user PATCH if `tin` is in the DTO. |
 | `ExportUsersByFilter`, `ExportUsersWithAsset`, `ExportSuspendedUsers`, `ExportDefaultUsers`, `ExportSuspendedPaymentPlans` | — | 🚧 provisional | `GET /admin/users/export`. **No export endpoints anywhere on the BE** — see Exports note below. |

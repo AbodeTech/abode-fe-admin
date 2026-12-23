@@ -15,6 +15,8 @@ import {
   SALES_TYPES,
   SALES_TYPE_LABELS,
 } from "../schemas/purchase.schema";
+import type { PurchaseListFilters } from "../hooks/query-keys";
+import { PurchaseExport } from "./PurchaseExport";
 
 const STATUS_OPTIONS = [
   { label: "All Transactions Status", value: "all" },
@@ -50,6 +52,8 @@ const PAYMENT_METHOD_OPTIONS = [
 ];
 
 interface PurchaseFiltersProps {
+  exportFilters?: PurchaseListFilters;
+  total?: number;
   /**
    * The document ledger hides it: `AdminDocumentTransactionQueryDto` omits
    * `sales_type` because every row on that endpoint is already a document fee.
@@ -59,6 +63,8 @@ interface PurchaseFiltersProps {
 }
 
 export function PurchaseFilters({
+  exportFilters,
+  total = 0,
   showSalesType = true,
   searchPlaceholder = "Search for asset by name, location...",
 }: PurchaseFiltersProps = {}) {
@@ -111,6 +117,9 @@ export function PurchaseFilters({
         />
         <FilterSelect data={ASSET_TYPE_OPTIONS} queryKey="asset_type" placeholder="All Asset Type" />
         <DateFilter />
+        {exportFilters && (
+          <PurchaseExport filters={exportFilters} total={total} searching={value.trim() !== urlSearch} />
+        )}
       </div>
     </div>
   );
