@@ -6,6 +6,7 @@ import { BlocksManager } from "./BlocksManager";
 import { PlotInventoryPanel } from "./PlotInventoryPanel";
 import { PlotSummaryStrip } from "./PlotSummaryStrip";
 import { InventoryReconciliationPanel } from "./InventoryReconciliationPanel";
+import { LayoutPlanPanel } from "../layout-plan/LayoutPlanPanel";
 
 /**
  * The Blocks & Plots tab, in the asset-detail design's order: the five-figure
@@ -21,6 +22,8 @@ export function AssetBlocksAndPlots({ assetId }: { assetId: string }) {
   return (
     <div className="space-y-4">
       <PlotSummaryStrip assetId={assetId} />
+      {/* Above the block inventory: the surveyed plan the register is checked against. */}
+      <LayoutPlanPanel assetId={assetId} />
       <div id="blocks-manager">
         <BlocksManager assetId={assetId} managingBlockId={managingBlockId} onManageBlock={setManagingBlockId} />
       </div>

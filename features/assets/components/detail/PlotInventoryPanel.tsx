@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import { OFFER_TYPE_LABELS } from "../../schemas/asset.schema";
 import { PLOT_STATUSES, type PlotStatus } from "../../schemas/block-plot.schema";
 import { useAssetBlocks } from "../../hooks/use-blocks";
 import { usePlotInventory } from "../../hooks/use-plot-inventory";
+import { useLayoutPlotFlags } from "../../hooks/use-estate-layouts";
 import { formatEventDate } from "../../schemas/allocation-event.schema";
 import { DetailPanel } from "./DetailPanel";
 import { GroundConfirmationBadge } from "./GroundConfirmationBadge";
@@ -56,6 +57,9 @@ const CELL = "whitespace-nowrap px-2.5 py-2.5 text-right first:text-left";
  *  - Allocation event      only shown when linked to this exact plot; an event
  *                          reservation alone does not establish that link.
  *  - Allocated date        when the plot was bound to that plan.
+ *  - Layout                on / not on the published layout plan, from
+ *                          GET .../layouts/plot-flags. Only shown once a plan
+ *                          is published.
  *
  * "Manage plots" opens the per-block editor (add, resize, renumber, delete) —
  * plots are managed a block at a time, so it asks which block first.
@@ -74,6 +78,10 @@ export function PlotInventoryPanel({
   const canViewCustomer = useAdminPermissions().has("view_asset_subscribers");
 
   const { data: blocks = [] } = useAssetBlocks(assetId);
+  const { data: flags } = useLayoutPlotFlags(assetId);
+  const layoutOn = useMemo(() => new Set(flags?.on_plan ?? []), [flags]);
+  const layoutOff = useMemo(() => new Set(flags?.not_on_plan ?? []), [flags]);
+  const showLayout = flags?.has_published === true;
 
   const filters = { search: search.trim() || null, block, status, page, limit: 20 };
   const { data: result, isLoading, isFetching, error } = usePlotInventory(assetId, filters);
@@ -191,6 +199,7 @@ export function PlotInventoryPanel({
                 <th className={HEAD}>Customer plan</th>
                 <th className={HEAD}>Allocation event</th>
                 <th className={HEAD}>Allocated date</th>
+                {showLayout ? <th className={HEAD}>Layout</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -235,6 +244,24 @@ export function PlotInventoryPanel({
                     {plot.payment_plan_id ? (plot.allocation_event_name ?? "Not recorded per plot") : "—"}
                   </td>
                   <td className={CELL}>{plot.allocated_date ? formatEventDate(plot.allocated_date) : "—"}</td>
+                  {showLayout ? (
+                    <td className={CELL}>
+                      {layoutOn.has(plot.id) ? (
+                        <span className="text-emerald-700">✓ On plan</span>
+                      ) : layoutOff.has(plot.id) ? (
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-1 text-[10px] font-semibold",
+                            plot.commercial_status === "allocated" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800"
+                          )}
+                        >
+                          Not on plan
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>

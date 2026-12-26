@@ -94,6 +94,10 @@ export const assetKeys = {
   /** GET /admin/assets/:assetId/plots/summary — nested under detail, like the list it summarises. */
   plotSummary: (assetId: string, filters?: object) =>
     [...assetKeys.detail(assetId), 'plot-summary', filters ?? {}] as const,
+  /** GET /admin/assets/:assetId/layouts — draft, published and history of the layout plan. */
+  layouts: (assetId: string) => [...assetKeys.detail(assetId), 'layouts'] as const,
+  /** GET /admin/assets/:assetId/layouts/plot-flags — which plots the published plan shows. */
+  layoutPlotFlags: (assetId: string) => [...assetKeys.layouts(assetId), 'plot-flags'] as const,
   /** GET /admin/assets/:assetId/site-setup(/boundary) — real field-staff endpoints, not mocks. */
   siteSetup: (assetId: string) => [...assetKeys.detail(assetId), 'site-setup'] as const,
   boundaryHistory: (assetId: string) => [...assetKeys.detail(assetId), 'boundary-history'] as const,
