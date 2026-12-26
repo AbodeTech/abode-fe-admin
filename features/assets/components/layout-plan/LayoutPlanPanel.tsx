@@ -259,7 +259,7 @@ function PublishedSummary({
             </Badge>
           </p>
           <p className="text-xs text-muted-foreground">
-            Published {formatLayoutDate(layout.published_at)} · {layout.source.file_name}
+            Published {formatLayoutDate(layout.published_at)}{layout.published_by_name ? ` by ${layout.published_by_name}` : ""} · {layout.source.file_name}
           </p>
         </div>
 
@@ -341,7 +341,7 @@ function VersionHistory({ history }: { history: LayoutSummary[] }) {
               </span>
               <span className="shrink-0 text-right text-muted-foreground">
                 <span className="block capitalize">{h.status ?? ""}</span>
-                <span className="block">{formatLayoutDate(h.published_at ?? h.createdAt)}</span>
+                <span className="block">{formatLayoutDate(h.published_at ?? h.createdAt)}{h.published_by_name ? ` · ${h.published_by_name}` : ""}</span>
               </span>
             </li>
           ))}

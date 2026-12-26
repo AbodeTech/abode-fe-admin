@@ -125,14 +125,12 @@ export const LayoutSchema = z.looseObject({
   createdAt: z.string(),
   published_at: z.string().nullable(),
   published_by: z.string().nullable(),
+  published_by_name: z.string().nullable().optional(),
+  created_by_name: z.string().nullable().optional(),
 });
 export type Layout = z.infer<typeof LayoutSchema>;
 
-/**
- * The contract names `LayoutSummary` but doesn't define it. Read loosely: the
- * fields a version list needs, all optional, so an extra or missing field
- * doesn't break the panel.
- */
+/** An archived version, as `GET /admin/assets/:id/layouts` lists them (latest 20). */
 export const LayoutSummarySchema = z.looseObject({
   _id: z.string(),
   version: z.number().optional(),
@@ -141,6 +139,7 @@ export const LayoutSummarySchema = z.looseObject({
   source: z.looseObject({ file_name: z.string().optional() }).optional(),
   createdAt: z.string().optional(),
   published_at: z.string().nullable().optional(),
+  published_by_name: z.string().nullable().optional(),
 });
 export type LayoutSummary = z.infer<typeof LayoutSummarySchema>;
 
