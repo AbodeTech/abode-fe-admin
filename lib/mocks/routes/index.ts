@@ -48,6 +48,7 @@ import { ticketRoutes } from './tickets';
 import { associateManagerRoutes } from './associate-managers';
 import { portfolioAnalyticsRoutes } from './portfolio-analytics';
 import { recoveryWindowRoutes } from './recovery-windows';
+import { estateLayoutRoutes } from './estate-layouts';
 
 /* ============================================================
  * Route registration. Importing this module (via lib/mocks/index.ts)
@@ -346,6 +347,7 @@ export function ensureRoutesRegistered(): void {
   registerRoutes(associateManagerRoutes);
   registerRoutes(portfolioAnalyticsRoutes);
   registerRoutes(recoveryWindowRoutes);
+  registerRoutes(estateLayoutRoutes);
 
   // Only mark done after every domain registered — a throw mid-way must allow retry.
   registered = true;

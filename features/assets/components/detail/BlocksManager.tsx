@@ -64,6 +64,7 @@ import {
 import { DetailPanel } from "./DetailPanel";
 import { NumberInput } from "./NumberInput";
 import { usePlotSummary } from "../../hooks/use-plot-summary";
+import { useEstateLayouts } from "../../hooks/use-estate-layouts";
 import { formatSqmExact } from "@/lib/utils/format";
 import type { PlotSummary } from "../../schemas/plot-inventory.schema";
 
@@ -369,6 +370,19 @@ function ManageBlockPlotsDialog({
 
   const updateBlock = useUpdateBlock(assetId);
 
+  // Board E7: once a layout plan is published, plots added here that aren't on
+  // it are flagged "Not on plan". The published shapes say which numbers are.
+  const { data: layouts } = useEstateLayouts(assetId);
+  const published = layouts?.published ?? null;
+  const planNumbers = useMemo(() => {
+    if (!published || !block) return null;
+    return new Set(
+      published.shapes
+        .filter((s) => !s.ignored && s.plot_number != null && s.block_label === block.label)
+        .map((s) => s.plot_number as number)
+    );
+  }, [published, block]);
+
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditingDetails, setIsEditingDetails] = useState(false);
   const [editingPlot, setEditingPlot] = useState<Plot | null>(null);
@@ -638,6 +652,8 @@ function ManageBlockPlotsDialog({
           onSubmit={handleCreatePlots}
           isSubmitting={createPlots.isPending}
           existingPlotNumbers={new Set(plots.map((plot) => plot.plot_number))}
+          blockLabel={block.label}
+          planNumbers={planNumbers}
         />
 
         <EditPlotDialog
@@ -688,12 +704,17 @@ function AddPlotsDialog({
   onSubmit,
   isSubmitting,
   existingPlotNumbers,
+  blockLabel,
+  planNumbers = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (ranges: PlotRange[]) => void;
   isSubmitting?: boolean;
   existingPlotNumbers: ReadonlySet<number>;
+  blockLabel?: string;
+  /** Plot numbers of this block on the published layout plan; null when no plan is published. */
+  planNumbers?: ReadonlySet<number> | null;
 }) {
   const [ranges, setRanges] = useState<DraftRange[]>([EMPTY_RANGE]);
 
@@ -721,12 +742,16 @@ function AddPlotsDialog({
     const expansion = expandPlotRanges(asNumbers, existingPlotNumbers);
     if (!expansion.ok) return { parsed: null, preview: null, error: expansion.error };
 
+    const offPlan = planNumbers
+      ? expansion.plots.map((p) => p.plot_number).filter((n) => !planNumbers.has(n))
+      : [];
+
     return {
       parsed: asNumbers,
-      preview: { count: expansion.plots.length, totalSqm: expansion.totalSqm },
+      preview: { count: expansion.plots.length, totalSqm: expansion.totalSqm, offPlan },
       error: null,
     };
-  }, [ranges, existingPlotNumbers]);
+  }, [ranges, existingPlotNumbers, planNumbers]);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -827,6 +852,17 @@ function AddPlotsDialog({
             </div>
           ) : null}
 
+          {preview && preview.offPlan.length > 0 ? (
+            <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <p>
+                {describePlotNumbers(blockLabel, preview.offPlan)} {preview.offPlan.length === 1 ? "isn't" : "aren't"} on the
+                layout plan. {preview.offPlan.length === 1 ? "It'll" : "They'll"} be marked “Not on plan” until a new plan
+                version includes {preview.offPlan.length === 1 ? "it" : "them"}.
+              </p>
+            </div>
+          ) : null}
+
           <DialogFooter>
             <Button
               type="button"
@@ -837,13 +873,28 @@ function AddPlotsDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={!parsed || isSubmitting}>
-              {isSubmitting ? "Creating…" : `Create ${preview?.count ?? ""} plots`}
+              {isSubmitting
+                ? "Creating…"
+                : preview && preview.offPlan.length > 0
+                  ? "Add anyway"
+                  : `Create ${preview?.count ?? ""} plots`}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
+}
+
+/** "K-6 to K-10", or "K-3, K-7" when the numbers aren't a run. */
+function describePlotNumbers(blockLabel: string | undefined, numbers: number[]): string {
+  const name = (n: number) => (blockLabel ? `${blockLabel}-${n}` : `Plot ${n}`);
+  const sorted = [...numbers].sort((a, b) => a - b);
+  const isRun = sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
+  if (sorted.length === 1) return name(sorted[0]);
+  if (isRun) return `${name(sorted[0])} to ${name(sorted[sorted.length - 1])}`;
+  if (sorted.length <= 4) return sorted.map(name).join(", ");
+  return `${sorted.slice(0, 3).map(name).join(", ")} and ${sorted.length - 3} more`;
 }
 
 function EditPlotDialog({

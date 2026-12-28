@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
+import { toast } from "sonner";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FilterSelect } from "@/components/shared/FilterSelect";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -14,6 +16,8 @@ import {
   VISIBILITIES,
   VISIBILITY_LABELS,
 } from "../../schemas/asset.schema";
+import type { AssetListFilters } from "../../hooks/query-keys";
+import { useAssetExport } from "../../hooks/use-asset-list";
 
 const VISIBILITY_OPTIONS = VISIBILITIES.map((visibility) => ({
   label: VISIBILITY_LABELS[visibility],
@@ -34,7 +38,11 @@ const DELETED_OPTIONS = [{ label: "Include deleted", value: "true" }];
  * Debounced and written to the URL so a filtered view is linkable, matching
  * the app's convention.
  */
-function AssetSearch() {
+export function AssetFilters({ filters, total }: {
+  filters: Omit<AssetListFilters, "page" | "limit">;
+  total: number;
+}) {
+  const download = useAssetExport();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [value, setValue] = useState(() => searchParams.get("search") ?? "");
@@ -54,23 +62,17 @@ function AssetSearch() {
   }, [debounced, current, router, searchParams]);
 
   return (
-    <div className="relative w-full sm:w-72">
-      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        className="pl-9"
-        placeholder="Search name or location"
-        aria-label="Search assets"
-      />
-    </div>
-  );
-}
-
-export function AssetFilters() {
-  return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-      <AssetSearch />
+      <div className="relative w-full sm:w-72">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          className="pl-9"
+          placeholder="Search name or location"
+          aria-label="Search assets"
+        />
+      </div>
       <FilterSelect data={VISIBILITY_OPTIONS} queryKey="visibility" placeholder="All visibility" />
       {/*
         A facet, not a mode switch: this filters to assets that *have* the
@@ -79,6 +81,18 @@ export function AssetFilters() {
       */}
       <FilterSelect data={OFFER_TYPE_OPTIONS} queryKey="offer_type" placeholder="All offers" />
       <FilterSelect data={DELETED_OPTIONS} queryKey="include_deleted" placeholder="Active only" />
+      <Button
+        variant="outline"
+        className="sm:ml-auto"
+        disabled={!total || value !== current || download.isPending}
+        onClick={() => download.mutate(filters, {
+          onSuccess: (count) => toast.success(`Exported ${count} ${count === 1 ? "asset" : "assets"}.`),
+          onError: (error) => toast.error(error.message),
+        })}
+      >
+        <Download className="size-4" />
+        {download.isPending ? "Preparing CSV…" : `Download CSV (${total.toLocaleString()})`}
+      </Button>
     </div>
   );
 }

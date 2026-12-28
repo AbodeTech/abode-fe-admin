@@ -395,22 +395,4 @@ export const usersHandlers: Record<
   UnsuspendUser: () => ({ unsuspendUser: true }),
   RemoveReferralByAdmin: () => ({ removeReferralByAdmin: true }),
 
-  AdminSignupUser: (variables) => {
-    const input = (variables?.adminSignupInput ?? {}) as Record<string, unknown>;
-    return mutationOk({
-      adminSignupUser: {
-        success: true,
-        message: "User registered",
-        data: {
-          generatedPassword: "TempUserPass1!",
-          user: {
-            _id: "user-new-001",
-            firstName: String(input.firstName ?? "New"),
-            lastName: String(input.lastName ?? "User"),
-            email: String(input.email ?? "new.user@example.com"),
-          },
-        },
-      },
-    });
-  },
 };

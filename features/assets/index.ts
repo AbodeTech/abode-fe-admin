@@ -47,6 +47,7 @@ export { OfferEditDialogs, NumberInput } from './components/detail/OfferEditDial
 export type { NumberFieldLike } from './components/detail/OfferEditDialogs';
 
 export { AssetBlocksAndPlots } from './components/detail/AssetBlocksAndPlots';
+export { LayoutReview } from './components/layout-plan/LayoutReview';
 export { BlocksManager } from './components/detail/BlocksManager';
 export { PlotInventoryPanel } from './components/detail/PlotInventoryPanel';
 export { CommercialStatusMatrix } from './components/detail/CommercialStatusMatrix';

@@ -42,14 +42,13 @@ function AssetsPageContent() {
 
   const [deleting, setDeleting] = useState<Asset | null>(null);
 
-  const { data, isLoading, error } = useAssetList({
-    page,
-    limit: DEFAULT_ASSET_LIMIT,
+  const filters = {
     search,
     visibility,
     offer_type: offerType,
     include_deleted: includeDeleted,
-  });
+  };
+  const { data, isLoading, error } = useAssetList({ ...filters, page, limit: DEFAULT_ASSET_LIMIT });
 
   const rows = data?.items ?? [];
   const total = data?.meta.total ?? 0;
@@ -66,7 +65,7 @@ function AssetsPageContent() {
 
   return (
     <div className="space-y-4">
-      <AssetFilters />
+      <AssetFilters filters={filters} total={total} />
 
       <AssetsTable
         rows={rows}

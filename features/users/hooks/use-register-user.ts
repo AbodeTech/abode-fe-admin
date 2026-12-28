@@ -1,64 +1,34 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { executeRaw } from "@/lib/graphql-client";
+import { apiPost } from "@/lib/api-client";
+import {
+  ActivationResultSchema,
+  RegisterUserResultSchema,
+  type RegisterUserInput,
+} from "../schemas/register-user.schema";
 import { userKeys } from "./query-keys";
 
-const ADMIN_SIGNUP_USER_MUTATION = `
-  mutation AdminSignupUser($adminSignupInput: AdminSignupInput!) {
-    adminSignupUser(adminSignupInput: $adminSignupInput) {
-      success
-      message
-      data {
-        generatedPassword
-        user {
-          _id
-          firstName
-          lastName
-          email
-        }
-      }
-    }
-  }
-`;
-
-export interface RegisterUserInput {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phoneNumber: string;
-  userName: string;
-  user_type: string;
-  referral?: string;
-  howYouHearAboutUs?: string;
-}
-
-interface RegisterUserResponse {
-  adminSignupUser?: {
-    success?: boolean;
-    message?: string;
-    data?: {
-      generatedPassword?: string;
-      user?: {
-        _id?: string;
-        firstName?: string;
-        lastName?: string;
-        email?: string;
-      };
-    };
-  };
-}
-
-export const useRegisterUser = () => {
-  const queryClient = useQueryClient();
-
+export function useRegisterUser() {
+  const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: RegisterUserInput) =>
-      executeRaw<RegisterUserResponse>(ADMIN_SIGNUP_USER_MUTATION, {
-        adminSignupInput: input,
-      }),
+    retry: false,
+    mutationFn: ({ firstName, lastName, email, phoneNumber, userName, referralCode, howYouHearAboutUs }: RegisterUserInput) =>
+      apiPost("/admin/users", {
+        firstName, lastName, email, phoneNumber, userName,
+        ...(referralCode && { referralCode }),
+        ...(howYouHearAboutUs && { howYouHearAboutUs }),
+      }, RegisterUserResultSchema),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: userKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: userKeys.overview() });
+      void client.invalidateQueries({ queryKey: userKeys.lists() });
+      void client.invalidateQueries({ queryKey: userKeys.overview() });
     },
   });
-};
+}
+
+export function useResendActivation() {
+  return useMutation({
+    retry: false,
+    mutationFn: (id: string) =>
+      apiPost(`/admin/users/${encodeURIComponent(id)}/resend-activation`, {}, ActivationResultSchema),
+  });
+}

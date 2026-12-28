@@ -1,14 +1,20 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { apiGetPaged } from '@/lib/api-client';
 
-import { PurchaseSchema } from '../schemas/purchase.schema';
+import { PurchaseSchema, type Purchase } from '../schemas/purchase.schema';
 import { purchaseKeys, type PurchaseListFilters } from './query-keys';
 
 /** Matches production pagination (10 rows per page). */
 export const DEFAULT_PURCHASE_LIMIT = 10;
+
+function fetchPurchases(filters: PurchaseListFilters, page: number, limit: number) {
+  return apiGetPaged('/admin/transactions', PurchaseSchema, {
+    params: { ...filters, search: filters.search || undefined, type: 'purchase', page, limit },
+  });
+}
 
 /**
  * GET /admin/transactions?type=purchase — every asset purchase, flex and
@@ -29,21 +35,26 @@ export const usePurchases = (filters?: PurchaseListFilters) => {
 
   return useQuery({
     queryKey: purchaseKeys.list({ page, limit, ...rest }),
-    queryFn: () =>
-      apiGetPaged('/admin/transactions', PurchaseSchema, {
-        params: {
-          type: 'purchase',
-          page,
-          limit,
-          search: rest.search || undefined,
-          status: rest.status,
-          payment_method: rest.payment_method,
-          sales_type: rest.sales_type,
-          asset_type: rest.asset_type,
-          start_date: rest.start_date,
-          end_date: rest.end_date,
-          user: rest.user,
-        },
-      }),
+    queryFn: () => fetchPurchases(rest, page, limit),
   });
 };
+
+export const usePurchaseExport = () =>
+  useMutation({
+    mutationKey: [...purchaseKeys.lists(), 'export'],
+    mutationFn: async (filters: PurchaseListFilters) => {
+      const rows = new Map<string, Purchase>();
+      let expected: number | undefined;
+      for (let page = 1; ; page++) {
+        const { items, meta } = await fetchPurchases(filters, page, 250);
+        expected ??= meta.total;
+        const previous = rows.size;
+        for (const row of items) rows.set(row._id, row);
+        if (expected == null || meta.total !== expected || rows.size > expected ||
+            rows.size !== previous + items.length || (!items.length && rows.size < expected)) {
+          throw new Error('Could not verify the full transaction list. Refresh and retry the download.');
+        }
+        if (rows.size === expected) return Array.from(rows.values());
+      }
+    },
+  });

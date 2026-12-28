@@ -86,7 +86,7 @@ function AssetTransactionsContent() {
         <div className="space-y-4">
           <PurchaseStatCards filters={filters} />
 
-          <PurchaseFilters />
+          <PurchaseFilters exportFilters={filters} total={total} />
 
           <div className="min-w-0 overflow-hidden rounded-md border border-[#E5EAEF] bg-white pb-10">
             <PurchasesTable

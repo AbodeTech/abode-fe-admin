@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { useHasPermission } from "@/hooks/use-admin-permission";
+import { useResendActivation } from "../../hooks/use-register-user";
+import { getErrorMessage } from "../../utils/error-message";
 import { AdminDesktopTableWrap, AdminMobileCard, AdminMobileField, AdminMobileStack } from "@/components/shared/admin-responsive-table";
 
 import {
@@ -64,6 +68,33 @@ const getStatusStyle = (status: string | null | undefined) => {
       return "bg-[#F2F4F7] text-[#344054] border-[#E4E7EC]";
   }
 };
+
+function ResendActivation({ user }: { user: Pick<AdminUserRow, "id" | "verified" | "email" | "tier"> }) {
+  const canRegister = useHasPermission("create_user");
+  const resend = useResendActivation();
+  // The list omits created_via. The API checks whether the account was staff-created.
+  if (!canRegister || user.verified || user.tier !== "user" || !user.email) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={resend.isPending}
+      onClick={async (event) => {
+        event.stopPropagation();
+        if (!window.confirm(`Resend the activation email to ${user.email}? The previous link will expire.`)) return;
+        try {
+          const result = await resend.mutateAsync(user.id);
+          if (result.invitationStatus === "queued") toast.success("Activation email queued.");
+          else toast.error("Activation email could not be queued. Try again later.");
+        } catch (error) {
+          toast.error(getErrorMessage(error, "Could not resend activation email"));
+        }
+      }}
+    >
+      Resend activation
+    </Button>
+  );
+}
 
 function UsersTableRow({ user }: { user: AdminUserRow }) {
   const router = useRouter();
@@ -113,6 +144,7 @@ function UsersTableRow({ user }: { user: AdminUserRow }) {
         >
           <Eye className="h-4 w-4" />
         </Button>
+        <ResendActivation user={user} />
       </TableCell>
     </TableRow>
   );
@@ -151,6 +183,7 @@ function UsersMobileCard({ user }: { user: AdminUserRow }) {
       <AdminMobileField label="Products" value={user.subscriptions || 0} />
       <AdminMobileField label="Net worth" value={formatCurrency(user.networth || 0)} />
       <div className="flex justify-end border-t border-[#E5EAEF] pt-2">
+        <ResendActivation user={user} />
         <Button
           variant="ghost"
           size="sm"
