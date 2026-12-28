@@ -1,0 +1,52 @@
+import { test, expect, login, loginAs } from './fixtures';
+
+test('register, configure, rotate and switch a machine client', async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page);
+  await page.goto('/security/machine-clients');
+  await expect(page.getByRole('heading', { name: 'Machine Clients' })).toBeVisible();
+  const id = `qa-client-${Date.now()}`;
+  await page.getByRole('button', { name: 'Register client' }).click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Client ID').fill(id);
+  await dialog.getByLabel('Name', { exact: true }).fill('QA machine');
+  await dialog.getByRole('checkbox', { name: /Read receipts/ }).click();
+  await dialog.getByRole('checkbox', { name: /Submit payment decisions/ }).click();
+  await expect(dialog.getByText(/Payment decisions will be refused/)).toBeVisible();
+  await dialog.getByLabel('Acting admin (optional)', { exact: true }).selectOption('665f1c0a9b2e4d0012a3b456');
+  await dialog.getByRole('button', { name: 'Register client' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Copy this secret now.', { exact: false })).toBeVisible();
+  const secret = await dialog.getByLabel('Client secret').inputValue();
+  expect(secret.length).toBeGreaterThan(20);
+  await dialog.getByRole('button', { name: "I've saved it" }).click();
+  const card = page.getByRole('article').filter({ hasText: id });
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Edit' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Acting admin (optional)', { exact: true }).selectOption('');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('stops Finance');
+  await dialog.getByRole('button', { name: 'Confirm and save' }).click();
+  await expect(card.getByText(/Payment decisions will be refused/)).toBeVisible();
+  await card.getByRole('button', { name: 'Rotate secret' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('The current secret stops working now');
+  await dialog.getByRole('button', { name: 'Rotate client secret' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Client secret')).toBeVisible();
+  expect(await dialog.getByLabel('Client secret').inputValue()).not.toBe(secret);
+  await dialog.getByRole('button', { name: "I've saved it" }).click();
+  await card.getByRole('button', { name: 'View details' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Switch off' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Switch client off' }).click();
+  await expect(card.getByText('Inactive', { exact: true })).toBeVisible();
+});
+
+test('admins without permission cannot open machine clients', async ({ page }) => {
+  test.setTimeout(120_000);
+  await loginAs(page, 'as-recruitment_member@abode.ng');
+  await page.goto('/security/machine-clients');
+  await expect(page.getByText('Machine Clients is restricted')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Register client' })).toHaveCount(0);
+});

@@ -50,6 +50,8 @@ export const ADMIN_PERMISSIONS = [
   'view_admin',
   'manage_admins',
   'manage_roles',
+  'view_machine_clients',
+  'manage_machine_clients',
 
   'view_assets',
   'manage_assets',
@@ -281,6 +283,7 @@ export const SUPER_ADMIN_GRANT_ONLY_PERMISSIONS: ReadonlySet<string> = new Set<A
   'view_finance_runs',
   'manage_roles',
   'manage_admins',
+  'manage_machine_clients',
 ]);
 
 const PERMISSION_SET: ReadonlySet<string> = new Set(ADMIN_PERMISSIONS);

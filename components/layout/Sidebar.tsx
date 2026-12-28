@@ -215,6 +215,7 @@ const rawNavGroups: Array<{
       { id: "admin-logs", icon: <ScrollText /> },
       { id: "monitoring", icon: <Activity /> },
       { id: "roles", icon: <ShieldCheck /> },
+      { id: "machine-clients", icon: <Bot /> },
     ]
   }
 ];

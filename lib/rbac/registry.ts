@@ -157,6 +157,7 @@ export const PAGE_REGISTRY: readonly PageEntry[] = [
   { id: 'admin-logs', route: '/security/adminlogs', label: 'Admin Logs', group: 'Security', access: { any: ['view_audit_logs'] } },
   { id: 'monitoring', route: '/monitoring', label: 'Monitoring', group: 'Security', access: { any: ['view_monitoring'], roleNames: ['developer', 'founder'] } },
   { id: 'roles', route: '/security/roles', label: 'Roles and Permissions', group: 'Security', access: { any: ['view_admin'] } },
+  { id: 'machine-clients', route: '/security/machine-clients', label: 'Machine Clients', group: 'Security', access: { any: ['view_machine_clients', 'manage_machine_clients'] } },
 ];
 
 /* ---------- lookup ---------- */
