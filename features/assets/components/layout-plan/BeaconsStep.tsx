@@ -50,7 +50,7 @@ export function BeaconsStep({
   canManage: boolean;
   onUpload: () => void;
 }) {
-  const needsBeacons = layout.beacons.length < 3;
+  const needsBeacons = layout.beacons.length < 2;
   const [editing, setEditing] = useState(needsBeacons && canManage);
   const [rows, setRows] = useState<Row[]>(() => rowsFrom(layout));
   const [zone, setZone] = useState<31 | 32>(layout.utm_zone ?? 31);

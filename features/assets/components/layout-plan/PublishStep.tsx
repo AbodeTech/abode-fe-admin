@@ -60,7 +60,7 @@ export function PublishStep({
 
   const blocked = blockingChecks(layout);
   const warnings = layout.checks.filter((c) => c.status === "warning");
-  const noScale = layout.beacons.length < 3 || layout.scale == null;
+  const noScale = layout.scale == null;
   const mustTick = blocked.length > 0 || noScale;
   const canPublish = canManage && (!mustTick || publishAnyway);
 
