@@ -33,7 +33,7 @@ import {
   bankDetailsLabel,
   bankDetailsSubtitle,
   personId,
-  personName,
+  personDisplayName,
   withdrawalReasonSchema,
   type PaymentProvider,
   type Withdrawal,
@@ -108,7 +108,7 @@ function Summary({ row }: { row: Withdrawal }) {
       ) : null}
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-muted-foreground">Requested by</span>
-        <UnresolvedRef name={personName(row.user)} id={personId(row.user)} kind="requester" />
+        <UnresolvedRef name={personDisplayName(row.user)} id={personId(row.user)} kind="requester" />
       </div>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-muted-foreground">Destination account</span>

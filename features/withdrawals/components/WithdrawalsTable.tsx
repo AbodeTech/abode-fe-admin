@@ -39,7 +39,7 @@ import {
   bankName,
   personEmail,
   personId,
-  personName,
+  personDisplayName,
   personTin,
   withdrawalActions,
   type Withdrawal,
@@ -65,7 +65,7 @@ function Requester({ row }: { row: Withdrawal }) {
   return (
     <div className="min-w-0 space-y-0.5">
       <UnresolvedRef
-        name={personName(row.user)}
+        name={personDisplayName(row.user)}
         id={id}
         href={id ? `/users/${id}` : null}
         kind="requester"

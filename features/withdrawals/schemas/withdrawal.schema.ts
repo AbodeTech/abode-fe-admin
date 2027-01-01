@@ -153,6 +153,13 @@ export function personName(ref: PersonRef | null | undefined): string | null {
   return full || ref.userName || ref.email || null;
 }
 
+/** First-name-first display for requester names in the withdrawal UI. */
+export function personDisplayName(ref: PersonRef | null | undefined): string | null {
+  if (!ref || typeof ref === 'string') return null;
+  const full = [ref.firstName, ref.lastName].filter(Boolean).join(' ').trim();
+  return full || ref.userName || ref.email || null;
+}
+
 export function personEmail(ref: PersonRef | null | undefined): string | null {
   if (!ref || typeof ref === 'string') return null;
   return ref.email ?? null;
